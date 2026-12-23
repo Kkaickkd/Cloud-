@@ -1,12 +1,30 @@
+
 FROM node:24-alpine
+
 WORKDIR /app
+
 COPY package.json server.js db.js icons.js units-art.js ./
-COPY public ./public
+
+# Create the original public directory structure from root files
+COPY index.html city3d.js sw.js manifest.webmanifest offline.html ./public/
+COPY three.min.js ./public/vendor/three.min.js
+COPY icon-192.png icon-512.png icon-maskable-192.png icon-maskable-512.png apple-touch-icon.png favicon-32.png ./public/icons/
+COPY icon.svg ./public/icons/icon.svg
+COPY *.woff2 ./public/fonts/
+COPY OFL-LICENSE.txt ./public/fonts/
+COPY THREE-LICENSE.txt ./public/vendor/
+
 RUN mkdir -p /app/data && addgroup -S app && adduser -S app -G app && chown -R app:app /app
+
 USER app
+
 ENV NODE_ENV=production PORT=3000 DB_PATH=/app/data/city-war.db
+
 EXPOSE 3000
+
 VOLUME ["/app/data"]
+
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
+
 CMD ["node", "server.js"]
