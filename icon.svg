@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="bg" cx="50%" cy="32%" r="85%">
+<stop offset="0%" stop-color="#1d3a5f"/><stop offset="55%" stop-color="#0e1e36"/><stop offset="100%" stop-color="#060d1a"/>
+</radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#ffe9a8"/><stop offset="45%" stop-color="#f5c542"/><stop offset="100%" stop-color="#b45309"/>
+</linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0%" stop-color="#a5f3fc"/><stop offset="45%" stop-color="#0e7c86"/><stop offset="100%" stop-color="#155e75"/>
+</linearGradient>
+<linearGradient id="flame" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0%" stop-color="#fff7d6"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#dc2626"/>
+</linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<g fill="#fde68a" opacity=".85">
+<circle cx="70" cy="70" r="3"/><circle cx="130" cy="44" r="2.2"/><circle cx="430" cy="60" r="2.6"/>
+<circle cx="468" cy="140" r="2"/><circle cx="44" cy="170" r="2.2"/><circle cx="380" cy="36" r="2"/>
+</g>
+<!-- rocket trail -->
+<path d="M330 300 Q410 210 448 96" fill="none" stroke="url(#flame)" stroke-width="13" stroke-linecap="round" opacity=".9"/>
+<path d="M318 316 Q398 226 436 112" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<g transform="translate(452 84) rotate(38)">
+<path d="M0 -34 Q13 -8 11 22 L-11 22 Q-13 -8 0 -34Z" fill="#e2e8f0"/>
+<path d="M0 -34 Q8 -18 10 -4 L-10 -4 Q-8 -18 0 -34Z" fill="#dc2626"/>
+<circle cx="0" cy="6" r="5.5" fill="#0ea5e9" stroke="#f5c542" stroke-width="2"/>
+<path d="M-11 14 L-24 32 L-10 30Z" fill="#b45309"/><path d="M11 14 L24 32 L10 30Z" fill="#b45309"/>
+<path d="M-6 24 Q0 44 6 24 Q0 30 -6 24Z" fill="url(#flame)"/>
+</g>
+<!-- jet -->
+<g transform="translate(86 128) rotate(-24)" fill="#cbd5e1">
+<path d="M34 0 L6 7 L-18 22 L-12 6 L-30 4 L-18 -2 L-12 -18 L-4 -6 L14 -6Z"/>
+</g>
+<!-- shield -->
+<path d="M256 52 L404 104 V238 Q404 372 256 452 Q108 372 108 238 V104 Z" fill="rgba(10,24,44,.72)" stroke="url(#gold)" stroke-width="15"/>
+<path d="M256 76 L382 120 V236 Q382 352 256 424 Q130 352 130 236 V120 Z" fill="none" stroke="#f5c542" stroke-width="3" opacity=".55"/>
+<!-- side towers -->
+<g>
+<rect x="158" y="238" width="42" height="128" rx="6" fill="url(#glass)" stroke="#f5c542" stroke-width="3"/>
+<rect x="312" y="238" width="42" height="128" rx="6" fill="url(#glass)" stroke="#f5c542" stroke-width="3"/>
+<path d="M152 240 L179 196 L206 240Z" fill="url(#gold)"/>
+<path d="M306 240 L333 196 L360 240Z" fill="url(#gold)"/>
+<g fill="#fde68a"><rect x="172" y="262" width="14" height="18" rx="3"/><rect x="172" y="296" width="14" height="18" rx="3"/>
+<rect x="326" y="262" width="14" height="18" rx="3"/><rect x="326" y="296" width="14" height="18" rx="3"/></g>
+</g>
+<!-- central glass palace tower -->
+<rect x="212" y="196" width="88" height="176" rx="10" fill="url(#glass)" stroke="#f5c542" stroke-width="4"/>
+<g stroke="rgba(224,242,254,.65)" stroke-width="3">
+<path d="M234 200 V368 M256 200 V368 M278 200 V368 M214 240 H298 M214 282 H298 M214 324 H298"/>
+</g>
+<g fill="#fff3c4"><rect x="242" y="252" width="12" height="16" rx="2"/><rect x="264" y="294" width="12" height="16" rx="2"/>
+<rect x="242" y="336" width="12" height="16" rx="2"/></g>
+<path d="M204 200 Q256 128 308 200Z" fill="url(#gold)"/>
+<rect x="200" y="196" width="112" height="14" rx="6" fill="url(#gold)"/>
+<!-- crown -->
+<g transform="translate(256 118)">
+<path d="M-42 22 L-34 -18 L-12 6 L0 -28 L12 6 L34 -18 L42 22Z" fill="url(#gold)" stroke="#92400e" stroke-width="3"/>
+<circle cx="-34" cy="-24" r="7" fill="#f5c542"/><circle cx="0" cy="-36" r="8" fill="#f5c542"/><circle cx="34" cy="-24" r="7" fill="#f5c542"/>
+<circle cx="0" cy="10" r="7" fill="#dc2626"/><circle cx="-22" cy="12" r="5" fill="#0ea5e9"/><circle cx="22" cy="12" r="5" fill="#0ea5e9"/>
+</g>
+<!-- gate + banner -->
+<path d="M232 372 V332 Q256 314 280 332 V372Z" fill="#0b1a2e" stroke="#f5c542" stroke-width="4"/>
+<path d="M168 386 H344 L328 420 H184Z" fill="url(#gold)"/>
+<path d="M256 392 l6 12 13 2 -9 9 2 13 -12 -6 -12 6 2 -13 -9 -9 13 -2Z" fill="#7c2d12"/>
+</svg>

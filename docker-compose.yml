@@ -1,0 +1,18 @@
+# إنتاج خادم واحد — «البقاء للأقوى» (البنية الحالية الآمنة للتشغيل)
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      OWNER_USERNAME: ${OWNER_USERNAME:?ضع اسم المالك}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?ضع كلمة مرور قوية للمالك}
+      COOKIE_SECURE: "1"
+      TRUST_PROXY: "1"
+      MAX_CONNECTIONS: "20000"
+      MAX_SSE_TOTAL: "20000"
+    volumes:
+      - city-war-data:/app/data
+volumes:
+  city-war-data:

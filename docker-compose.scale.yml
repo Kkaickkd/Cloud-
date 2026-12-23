@@ -1,0 +1,33 @@
+# ⚠️ بنية الهدف لـ50 ألف متزامن — لا تُشغَّل قبل تنفيذ محوّل PostgreSQL وRedis
+# (انظر docs/SCALING.md «ما تبقّى فعليًا»). الخدمات خلف profile حتى لا تعمل بالخطأ.
+# التطبيق الحالي يتجاهل DATABASE_URL/REDIS_URL ويستخدم SQLite؛ تشغيل 3 نسخ منه
+# على قاعدة SQLite واحدة غير آمن، لذلك هذا الملف توثيق بنية لا دعم فعلي بعد.
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["scale-target"]
+    environment:
+      POSTGRES_DB: citywar
+      POSTGRES_USER: citywar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ضع كلمة مرور قاعدة البيانات}
+    volumes: ["pg-data:/var/lib/postgresql/data"]
+    command: ["postgres","-c","max_connections=300","-c","shared_buffers=2GB"]
+  redis:
+    image: redis:7-alpine
+    profiles: ["scale-target"]
+    command: ["redis-server","--appendonly","yes","--maxmemory","2gb","--maxmemory-policy","allkeys-lru"]
+    volumes: ["redis-data:/data"]
+  app:
+    build: .
+    profiles: ["scale-target"]
+    deploy:
+      replicas: 3
+    environment:
+      DATABASE_URL: postgres://citywar:${POSTGRES_PASSWORD}@postgres:5432/citywar
+      REDIS_URL: redis://redis:6379
+      COOKIE_SECURE: "1"
+      TRUST_PROXY: "1"
+    depends_on: [postgres, redis]
+volumes:
+  pg-data:
+  redis-data:

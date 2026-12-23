@@ -1,0 +1,17 @@
+{
+  "description": "البقاء للأقوى (Survival of the Strongest) — لعبة حرب مدن جماعية أونلاين بالعربية والإنجليزية: مدن واقتصاد وجيش وصواريخ ومحادثات ولوحة مالك",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "name": "survival-of-the-strongest",
+  "private": true,
+  "scripts": {
+    "load": "node test/load.mjs",
+    "start": "node server.js",
+    "test": "node test/smoke.mjs",
+    "home": "node start-home.js"
+  },
+  "version": "3.6.87"
+}
