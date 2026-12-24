@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World v5 terrain test view</title>
+<style>html,body{margin:0;height:100%;background:#9fc3d9;overflow:hidden;font-family:sans-serif}#i{position:fixed;left:8px;top:8px;background:#0008;color:#fff;padding:6px 9px;border-radius:6px;font-size:13px}</style>
+</head><body><div id="i">WORLD v5 — اختبار عرض التضاريس (أشجار بدائية للاختبار فقط)</div>
+<script src="../../three.min.js"></script>
+<script src="../../world-terrain.js"></script>
+<script src="../../world-flora.js"></script>
+<script>
+(function(){
+  const q=new URLSearchParams(location.search);
+  const SEED=+(q.get('seed')||20261224), SPAN=+(q.get('span')||4), HSCALE=+(q.get('hs')||140);
+  const T=WorldTerrain, F=WorldFlora, C=T.CHUNK;
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.outputColorSpace=THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color('#a9cfe3');
+  scene.fog=new THREE.Fog('#c9dde8',2500,9000);
+  const cam=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,5,20000);
+  const mid=SPAN*C/2;
+  cam.position.set(mid-900,1100,mid+1500); cam.lookAt(mid,60,mid);
+  scene.add(new THREE.HemisphereLight('#dfeeff','#4b5a2a',1.1));
+  const sun=new THREE.DirectionalLight('#fff3dc',2.4); sun.position.set(-1200,1800,900);
+  sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:1800,bottom:-1800,near:10,far:6000});
+  scene.add(sun);
+  // ألوان حسب الارتفاع والغابة (تدرج طبيعي، بدون لون واحد)
+  const cGrass=new THREE.Color('#7fa04a'), cForest=new THREE.Color('#3f6b2e'), cDry=new THREE.Color('#b5a261'), cRock=new THREE.Color('#8a8478'), cWater=new THREE.Color('#2f6f8f');
+  const tmp=new THREE.Color();
+  const water=new Set();
+  const trees={pine:[],oak:[],birch:[],shrub:[]}; const rocks=[];
+  for(let cy=0;cy<SPAN;cy++)for(let cx=0;cx<SPAN;cx++){
+    const ch=T.buildChunk(SEED,cx,cy), n=ch.seg+1, step=C/ch.seg;
+    const pos=new Float32Array(n*n*3), col=new Float32Array(n*n*3), idx=[];
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const k=j*n+i, h=ch.height[k], f=ch.forest[k];
+      const wx=cx*C+i*step, wz=cy*C+j*step;
+      pos[k*3]=wx; pos[k*3+1]=h*HSCALE; pos[k*3+2]=wz;
+      if(h<0.08){tmp.copy(cWater);}
+      else if(h>0.62){tmp.copy(cRock).lerp(cDry,0.25);}
+      else{tmp.copy(cGrass).lerp(cForest,Math.min(1,Math.max(0,(f-0.35)*2.2))); if(h>0.45)tmp.lerp(cDry,(h-0.45)*2);}
+      col[k*3]=tmp.r; col[k*3+1]=tmp.g; col[k*3+2]=tmp.b;
+    }
+    for(let j=0;j<ch.seg;j++)for(let i=0;i<ch.seg;i++){
+      const a=j*n+i,b=a+1,c=a+n,d=c+1; idx.push(a,c,b,b,c,d);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95,metalness:0}));
+    m.receiveShadow=true; m.castShadow=false; scene.add(m);
+    for(const t of F.chunkFlora(SEED,cx,cy)){
+      const y=T.heightAt(SEED,t.x,t.y)*HSCALE;
+      if(t.rock){rocks.push({x:t.x,y,z:t.y,s:t.scale});continue;}
+      (trees[t.kind]||trees.oak).push({x:t.x,y,z:t.y,s:t.scale,r:t.rot});
+    }
+  }
+  const dummy=new THREE.Object3D();
+  function inst(geo,mat,list,yOff,sx,sy){
+    if(!list.length)return; const im=new THREE.InstancedMesh(geo,mat,list.length);
+    list.forEach((t,i)=>{dummy.position.set(t.x,t.y+yOff*t.s,t.z);dummy.rotation.set(0,t.r,0);dummy.scale.set(t.s*sx,t.s*sy,t.s*sx);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});
+    im.castShadow=true; im.receiveShadow=false; scene.add(im);
+  }
+  const trunk=new THREE.CylinderGeometry(1.2,1.6,14,6); trunk.translate(0,7,0);
+  const crownOak=new THREE.IcosahedronGeometry(16,1); crownOak.translate(0,26,0);
+  const crownPine=new THREE.ConeGeometry(12,44,7); crownPine.translate(0,30,0);
+  const brown=new THREE.MeshStandardMaterial({color:'#5a4330',roughness:0.9});
+  const leafOak=new THREE.MeshStandardMaterial({color:'#4f7a33',roughness:0.85,flatShading:true});
+  const leafPine=new THREE.MeshStandardMaterial({color:'#2e5a3a',roughness:0.85,flatShading:true});
+  const leafBirch=new THREE.MeshStandardMaterial({color:'#9bb85a',roughness:0.85,flatShading:true});
+  const shrubMat=new THREE.MeshStandardMaterial({color:'#5d7d3a',roughness:0.9,flatShading:true});
+  inst(trunk,brown,trees.oak.concat(trees.birch),0,1,1);
+  inst(crownOak,leafOak,trees.oak,0,1,1);
+  inst(crownOak,leafBirch,trees.birch,0,0.8,1.1);
+  inst(crownPine,leafPine,trees.pine,0,1,1);
+  inst(new THREE.IcosahedronGeometry(6,0),shrubMat,trees.shrub,3,1,0.8);
+  inst(new THREE.DodecahedronGeometry(7,0),new THREE.MeshStandardMaterial({color:'#7a7468',roughness:1,flatShading:true}),rocks,2,1,0.7);
+  window.__ready=true; window.__stats={chunks:SPAN*SPAN,trees:trees.oak.length+trees.birch.length+trees.pine.length+trees.shrub.length,rocks:rocks.length};
+  renderer.render(scene,cam);
+  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.render(scene,cam);});
+})();
+</script></body></html>
