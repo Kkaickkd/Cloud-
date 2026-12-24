@@ -580,11 +580,13 @@ function runLoop(view){
     /* لا شاشة بيضاء أثناء الضرب: تغيير حجم اللوحة يمسحها، فإن توقف
        الرسم لعدم الظهور بقيت بيضاء؛ نرسم دائمًا إطار تغيير الحجم */
     const _w0=view.el.clientWidth||390,_h0=view.el.clientHeight||300;
-    const _resized=view._forceResize||view.renderer.domElement.width!==Math.round(_w0*PR)
-      ||view.renderer.domElement.height!==Math.round(_h0*PR);
+    const PR_=view.pr||PR; /* المدينة الجديدة لها دقتها حسب ملف جودتها */
+    const _resized=view._forceResize||view.renderer.domElement.width!==Math.floor(_w0*PR_)
+      ||view.renderer.domElement.height!==Math.floor(_h0*PR_);
     /* لوحة متصلة بالصفحة ولها حجم تُرسم دائمًا: حالة IO قديمة بعد فصل/
        إعادة إرفاق كانت تترك اللوحة الممسوحة بيضاء دون إعادة رسم */
     if(!visible&&!_resized&&!view.el.isConnected)return;
+    if(view.world&&!visible&&!_resized&&view.world.loaded)return; /* المدينة خارج الشاشة (تمرير الصفحة): لا رسم ولا استهلاك بطارية */
     try{view.tick(dt,now/1000);}catch(e){console.warn('tick',e);}
     frames++; if(now-fpsStart>1000){measuredFps=Math.round(frames*1000/(now-fpsStart));
       frames=0;fpsStart=now;
@@ -594,13 +596,14 @@ function runLoop(view){
       /* 3.6.78: الدقة لا ترتفع تلقائيًا أبدًا — التذبذب صعودًا وهبوطًا كان
          يعيد تخصيص اللوحة كل ثانية حتى يفقد الجوال سياق WebGL وتبيضّ
          الشاشة أثناء عودة القوات؛ الهبوط فقط وبفاصل 8 ثوانٍ على الأقل */
-      if(!_atkScene&&qualityMode==='auto'&&measuredFps<24&&PR>1
+      if(view.world)view.adapt(measuredFps,now);
+      else if(!_atkScene&&qualityMode==='auto'&&measuredFps<24&&PR>1
         &&now-(view._prChangedAt||0)>8000){view._prChangedAt=now;
         PR=measuredFps<14?1:Math.max(1,PR-.35);
         view.renderer.setPixelRatio(PR);view.renderer.shadowMap.enabled=PR>1.1;}}
     const w=view.el.clientWidth||390,h=view.el.clientHeight||300;
-    const _needSize=view.renderer.domElement.width!==Math.round(w*PR)
-      ||view.renderer.domElement.height!==Math.round(h*PR);
+    const _needSize=view.renderer.domElement.width!==Math.floor(w*PR_)
+      ||view.renderer.domElement.height!==Math.floor(h*PR_);
     /* تغيير حجم اللوحة يمسحها: أثناء ضرب المدينة يُؤجَّل حتى ينتهي
        المشهد (اللوحة تتمدد CSS قليلًا ولا تبيضّ)، إلا الاستعادة القسرية */
     const _atkNow=(view.effects&&view.effects.length)||Date.now()<(view._attackUntil||0);
@@ -609,7 +612,8 @@ function runLoop(view){
       view.renderer.setSize(w,h,false);
       view.cam.aspect=w/h; view.cam.updateProjectionMatrix();
     }
-    try{view.renderer.render(view.scene,view.cam);}catch(e){console.warn('render',e);}
+    try{if(view.world)view.world.render();
+      else view.renderer.render(view.scene,view.cam);}catch(e){console.warn('render',e);}
   };
   raf=requestAnimationFrame(frame);
   view.stop=()=>{cancelAnimationFrame(raf);io.disconnect();};
@@ -2045,7 +2049,7 @@ function buildCity(view,c,labels){
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),hitMat);
     m.position.set(x*DEEP_X,h/2,z*DEEP_Z+DEEP_OFF);m.userData.facilityType=type;root.add(m);return m;});
   heritageTones(root);
-  heritageWalls(root,view.facilityHits);
+  /* الإصدار 4: المدينة مفتوحة بلا أسوار في كل المسارات */
   royalWonder(root,view.facilityHits,anim);
   view.tick=(dt,t)=>{view.orbit.apply(t);
     anim.forEach(f=>{try{f(dt,t);}catch(e){}});
@@ -2093,31 +2097,6 @@ function heritageTones(root){
     else if(hsl.h>.45&&hsl.h<.64&&m.transparent){m.color.setHex(0x1f8f8a);m.opacity=1;m.transparent=false;}
   });
 }
-function heritageWalls(root,hits){
-  if(!hits.length)return;
-  const b=new THREE.Box3();hits.forEach(h=>b.expandByPoint(h.position));
-  const x0=-41,x1=41,z0=Math.max(b.min.z-12,-95),z1=28,mx=0,teeth=[];
-  const stone=texMat('stone',4,{color:0xfff7ea});
-  const tw=(x,z,r,h)=>{cyl(r,r*1.18,h,0,x,h/2,z,root,20).material=stone;
-    cyl(r*1.2,r*1.2,.6,0xead2a2,x,h+.3,z,root,20);
-    const d=new THREE.Mesh(new THREE.SphereGeometry(r*.85,20,12,0,7,0,1.6),mat(0x1f8f8a,{shininess:80}));
-    d.position.set(x,h+.6,z);root.add(d);
-    box(.1,2.2,.1,0x4a2a12,x,h+r+1.4,z,root);box(1.3,.8,.08,0xb3261e,x+.7,h+r+2,z,root);};
-  const wall=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),a=-Math.atan2(bz-az,bx-ax);
-    const w=box(L,3.4,1.3,0,(ax+bx)/2,1.7,(az+bz)/2,root);w.material=stone;w.rotation.y=a;
-    for(let s=1;s<L;s+=2)teeth.push([ax+(bx-ax)*s/L,az+(bz-az)*s/L,a]);
-    const n=Math.max(1,Math.round(L/24));
-    for(let i=0;i<=n;i++)tw(ax+(bx-ax)*i/n,az+(bz-az)*i/n,1.7,5.4);
-    for(let s=6;s<L;s+=11){const x=ax+(bx-ax)*s/L,z=az+(bz-az)*s/L;
-      tree(root,x+(x<mx?2.6:-2.6),z+(z<(z0+z1)/2?2.6:-2.6),1.2,true);}};
-  wall(x0,z0,x1,z0);wall(x0,z0,x0,z1);wall(x1,z0,x1,z1);wall(x0,z1,mx-8,z1);wall(mx+8,z1,x1,z1);
-  tw(mx-7,z1,2.8,9);tw(mx+7,z1,2.8,9);
-  const arch=new THREE.Mesh(new THREE.TorusGeometry(4.6,.9,10,32,Math.PI),stone);arch.position.set(mx,4.4,z1);root.add(arch);
-  box(11.4,1.4,2,0xd9b980,mx,10,z1,root);
-  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1.4),stone,teeth.length),o=new THREE.Object3D();
-  teeth.forEach((t,i)=>{o.position.set(t[0],3.9,t[1]);o.rotation.y=t[2];o.updateMatrix();im.setMatrixAt(i,o.matrix);});
-  im.castShadow=true;root.add(im);
-}
 /* حلقة ذهبية تؤكد لمس المنشأة */
 function tapPulse(view,p){
   const r=new THREE.Mesh(new THREE.TorusGeometry(3,.22,8,40),new THREE.MeshBasicMaterial({color:0xffd56a,transparent:true}));
@@ -2125,8 +2104,68 @@ function tapPulse(view,p){
   (view.effects=view.effects||[]).push({group:r,update(dt){life+=dt;r.scale.setScalar(1+life*2);r.material.opacity=Math.max(0,1-life*1.6);
     if(life>.65){view.effects.splice(view.effects.indexOf(this),1);view.scene.remove(r);r.geometry.dispose();r.material.dispose();}}});
 }
+/* ================= مدينة الإصدار 4: city-world.js + city-scene.js =================
+   mountCity تبقى نقطة الدخول الوحيدة. إن لم يدعم الجهاز WebGL2 أو تعذّر تحميل
+   الأصول يعمل المشهد السابق كاحتياط (دون أسوار) فلا يفقد اللاعب مدينته. */
+let worldFailed=false,autoLevel=null;
+function gpuName(gl){try{const x=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER));}catch(e){return '';}}
+function worldLevel(gl){
+  if(qualityMode!=='auto')return qualityMode;
+  if(!autoLevel){
+    const nav=navigator,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent)||(nav.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
+    const cores=nav.hardwareConcurrency||4,mem=nav.deviceMemory||4,g=gl?gpuName(gl):'';
+    autoLevel=/SwiftShader|llvmpipe|Software|Mali-(4|T)|Adreno \(TM\) (3|4|50)/i.test(g)||mem<=2||cores<=2?'low':mobile||/Intel.*(HD|UHD)/i.test(g)||mem<=4?'medium':'high';
+    try{const o=JSON.parse(localStorage.getItem('cw_auto_level')||'null'),R=['low','medium','high'];
+      if(o&&Date.now()-o.t<7*864e5&&R.indexOf(o.l)>=0&&R.indexOf(o.l)<R.indexOf(autoLevel))autoLevel=o.l;}catch(e){}
+  }
+  return autoLevel;
+}
+const worldPR=l=>Math.min(window.devicePixelRatio||1,l==='high'?2:l==='medium'?1.5:1);
+function dropCity(){if(!cityView)return;try{cityView.stop();}catch(e){}
+  if(cityView.world){try{cityView.world.dispose();}catch(e){}cityView.renderer.forceContextLoss&&setTimeout((r=>()=>{try{r.forceContextLoss();}catch(e){}})(cityView.renderer),0);}
+  try{cityView.renderer.dispose();}catch(e){}cityView=null;}
+function mountWorld(el,c,labels,opts){
+  if(worldFailed||!window.CityWorld||!CityWorld.supported())return false;
+  if(!cityView||cityView.el!==el||!cityView.world){
+    dropCity();el.innerHTML='';
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    if(!renderer.capabilities.isWebGL2){renderer.dispose();return false;}
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none;cursor:grab;background:#8fa3b8;outline:none';
+    renderer.domElement.setAttribute('aria-label','City');el.appendChild(renderer.domElement);
+    const view=cityView={el,renderer,effects:[],alarm:false,sig:'',facilityHits:[]};
+    const make=level=>{
+      const old=view.world,w=view.world=new CityWorld.World(renderer,el,{level,inset:.10,
+        onPick:(type,hit)=>{if(view.onFocus)view.onFocus(type,hit);else if(type&&view.onSelect)view.onSelect(type);},
+        onDone:()=>{if(view.onDone)view.onDone();},
+        onFail:()=>{if(cityView!==view)return;worldFailed=true;const a=view._lastArgs;dropCity();if(a)mountCity(...a);}});
+      if(old){Object.assign(w.rig,{tx:old.rig.tx,tz:old.rig.tz,gx:old.rig.gx,gz:old.rig.gz,dist:old.rig.dist,gd:old.rig.gd});old.dispose();}
+      view.scene=w.scene;view.cam=w.cam;view.orbit=w.rig;view.level=level;view.pr=worldPR(level);
+      renderer.setPixelRatio(view.pr);renderer.setSize(el.clientWidth||390,el.clientHeight||300,false);
+      if(view._lastArgs)w.setCity(view._lastArgs[1],view._lastArgs[2]);};
+    view.applyLevel=()=>{const l=worldLevel(renderer.getContext());if(l===view.level)return;
+      const r=view.world.setLevel(l);if(r==='rebuild')make(l);
+      else{view.level=l;view.pr=worldPR(l);renderer.setPixelRatio(view.pr);view._forceResize=true;}};
+    /* الوضع التلقائي: هبوط فقط، وبعد ثلاث ثوانٍ متتالية من البطء والأصول محمّلة */
+    view.adapt=(fps,now)=>{if(qualityMode!=='auto'||!view.world.loaded||view.alarm){view._slow=0;return;}
+      view._ready=view._ready||now;if(now-view._ready<4000)return;
+      view._slow=fps<24?(view._slow||0)+1:0;if(view._slow<3||view.level==='low')return;
+      view._slow=0;view._ready=now;autoLevel=view.level==='high'?'medium':'low';
+      try{localStorage.setItem('cw_auto_level',JSON.stringify({l:autoLevel,t:Date.now()}));}catch(e){}view.applyLevel();};
+    view.tick=(dt,t)=>view.world.tick(dt,t,view.alarm);
+    el.style.height='min(calc(100dvh - 292px),760px)';el.style.minHeight='440px';
+    make(worldLevel(renderer.getContext()));runLoop(view);
+  }
+  const v=cityView;v._lastArgs=[el,c,labels,opts];v.onSelect=opts.onSelect||null;v.onFocus=opts.onFocus||null;v.onDone=opts.onDone||null;
+  v._onContextLost=rec=>{const a=v._lastArgs;v.stop();try{v.world.dispose();v.renderer.dispose();}catch(_){}
+    cityView=null;if(a&&mountCity(...a)&&cityView)cityView._ctxRecoveries=rec;};
+  v.world.setCity(c,labels);
+  return true;
+}
 function mountCity(el,c,labels,opts){
   opts=opts||{};
+  try{if(mountWorld(el,c,labels,opts))return true;}
+  catch(e){console.warn('CityWorld fallback',e);worldFailed=true;dropCity();}
   try{
     if(!cityView || cityView.el!==el){
       if(cityView){cityView.stop();cityView.renderer.dispose();}
@@ -3736,8 +3775,16 @@ window.City3D={mountCity,mountMap,mapEffect,solarForHour,solarNow,
     qualityLevel=qualityMode==='auto'?(lowEnd?'medium':'high'):qualityMode;
     PR=qualityLevel==='high'?Math.min(window.devicePixelRatio||1,2)
       :qualityLevel==='medium'?Math.min(window.devicePixelRatio||1,1.4):1;
-    for(const v of[cityView,mapView])if(v){v.renderer.setPixelRatio(PR);
+    for(const v of[cityView,mapView])if(v){if(v.world){v.applyLevel();continue;}
+      v.renderer.setPixelRatio(PR);
       v.renderer.shadowMap.enabled=qualityLevel!=='low';v.sig='';}},
+  /* واجهات المدينة الجديدة */
+  focusBuilding(type){return !!(cityView&&cityView.world&&cityView.world.focus(type));},
+  clearSelection(){if(cityView&&cityView.world&&cityView.world.ready)cityView.world.unselect();},
+  /* نموذج كل مبنى معروض الآن (للاختبار والتشخيص) */
+  getCityModels(){const w=cityView&&cityView.world,o={};if(w)for(const [k,i] of w.items)if(!/^f\d/.test(k))o[k]=i.meta.model;return o;},
+  getCityStats(){const w=cityView&&cityView.world;return w?{engine:CityWorld.VER,level:cityView.level,pixelRatio:cityView.pr,ready:w.ready,loaded:!!w.loaded,
+    fps:measuredFps,raid:w.raid?{t:w.raid.t,strikes:w.raid.boom.length}:null,selected:w.sel?w.sel.type:null,hits:w.hits.map(h=>h.type),...w.stats}:{engine:'legacy'};},
   getFps:()=>measuredFps,getQuality:()=>({mode:qualityMode,level:qualityLevel,pixelRatio:PR}),
   setAlarm(on){if(cityView)cityView.alarm=!!on;},
   setPreview(mode){previewHour=11; /* نهار ثابت: لا معاينة ليل */

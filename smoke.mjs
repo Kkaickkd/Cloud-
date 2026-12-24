@@ -2756,6 +2756,23 @@ try {
        &&home80.includes('html,body{overflow-x:clip}')
        &&!home80.includes('#atkBar{position:sticky'));
   }
+  /* الإصدار 4 للمدينة: أصول العالم الجديد تُقدَّم بأنواعها الصحيحة، والمخطط يغطي كل
+     أنواع المباني والأراضي الـ36، وسياسة الأمان تُرخى لعامل فك الضغط وحده */
+  { const get=async u=>{const r=await fetch(BASE+u);return {s:r.status,t:r.headers.get('content-type')||'',csp:r.headers.get('content-security-policy')||'',b:Buffer.from(await r.arrayBuffer())};};
+    const page=await get('/'),lay=await get('/city/layout.json'),worker=await get('/city-worker.js'),L=JSON.parse(lay.b.toString());
+    ok('المدينة 4: الصفحة تحمّل المحرك الجديد وبطاقة المنشأة',['/vendor/city-addons.min.js','/city-world.js','/city-scene.js','/city3d.js','id="cityCard"'].every(x=>page.b.toString().includes(x)));
+    const own=(await a('GET','/api/me')).data.city;
+    ok('المدينة 4: لكل نوع مبنى موقع ونموذج بثلاثة مستويات',own.buildings.every(b=>{const k=b.type.startsWith('radar_')?'radar':b.type;return L.game[b.type]&&[1,2,3].every(t=>L.meta[k+t]);}));
+    ok('المدينة 4: 36 أرضًا مطابقة لأراضي الخادم',L.land.length===own.landPlots.length&&own.landPlots.length===36);
+    const packs=[...new Set(Object.values(L.meta).map(v=>v[0]))].concat('roads','terrain');let glb=true;
+    for(const p of packs){const r=await get('/city/models/'+p+'.glb');if(r.s!==200||r.t!=='model/gltf-binary'||r.b.toString('latin1',0,4)!=='glTF')glb=false;}
+    ok('المدينة 4: كل حزم GLB موجودة وصالحة',glb);
+    let ktx=true;const chunks=Math.ceil(Object.keys(L.layers).length/8);
+    for(const k of['c','n','o'])for(let i=0;i<chunks;i++){const r=await get(`/city/tex/${k}${i}-512.ktx2`);if(r.s!==200||r.t!=='image/ktx2'||r.b.toString('latin1',1,7)!=='KTX 20')ktx=false;}
+    ok('المدينة 4: خامات KTX2 كاملة',ktx);
+    ok('المدينة 4: WASM بنوعه الصحيح وسياسة الصفحة تبقى صارمة',(await get('/vendor/basis_transcoder.wasm')).t==='application/wasm'
+      &&worker.csp.includes('wasm-unsafe-eval')&&!page.csp.includes('unsafe-eval')&&!lay.csp.includes('unsafe-eval'));
+  }
   /* 3.6.87 ببلاغ وليد: أيقونة إنشاء حساب جديد واضحة بجانب الدخول،
      ونجوم الدخول المحفوظ لا تُرسل فارغة، وكلمة المرور 10 أحرف بوضوح */
   {

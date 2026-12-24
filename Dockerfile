@@ -6,8 +6,10 @@ WORKDIR /app
 COPY package.json server.js db.js icons.js units-art.js ./
 
 # Create the original public directory structure from root files
-COPY index.html city3d.js sw.js manifest.webmanifest offline.html ./public/
-COPY three.min.js ./public/vendor/three.min.js
+COPY index.html city3d.js city-world.js city-scene.js city-worker.js ui-icons.js sw.js manifest.webmanifest offline.html ./public/
+COPY three.min.js city-addons.min.js basis_transcoder.js basis_transcoder.wasm meshopt_decoder.js ./public/vendor/
+# City v4 assets: GLB (Meshopt), KTX2 textures, sky, layout
+COPY city ./public/city
 COPY icon-192.png icon-512.png icon-maskable-192.png icon-maskable-512.png apple-touch-icon.png favicon-32.png ./public/icons/
 COPY icon.svg ./public/icons/icon.svg
 COPY *.woff2 ./public/fonts/

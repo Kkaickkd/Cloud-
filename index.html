@@ -397,6 +397,29 @@ header.top{padding:4px 2px} header.top h1{font-size:19px}
 #bigActions button{min-height:64px;font-size:19px;border-radius:18px}
 #panorama{border-radius:22px}
 .cityHint{display:none!important}
+/* الإصدار 4: بطاقة المنشأة فوق المدينة وشريط تحميل الأصول */
+#panorama .cw-load{position:absolute;inset-inline:0;bottom:0;height:4px;background:rgba(8,18,34,.45);z-index:6;transition:opacity .6s;pointer-events:none}
+#panorama .cw-load i{display:block;height:100%;background:linear-gradient(90deg,#d9a441,#ffe08a);transform:scaleX(0);transform-origin:right center;transition:transform .25s}
+html[dir="ltr"] #panorama .cw-load i{transform-origin:left center}
+#panorama .cw-load.done{opacity:0}
+#cityCard{position:absolute;inset-inline:10px;bottom:10px;z-index:12;display:none;padding:12px 14px;border-radius:18px;color:#f3f7fb;line-height:1.45;
+ background:linear-gradient(180deg,rgba(18,30,48,.94),rgba(10,18,32,.96));border:1px solid rgba(240,196,92,.45);box-shadow:0 18px 40px rgba(0,0,0,.5);animation:cardIn .24s ease-out}
+#cityCard.on{display:block}
+@keyframes cardIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+#cityCard .cHead{display:flex;align-items:center;gap:10px}
+#cityCard .cIcon{font-size:27px;line-height:1}
+#cityCard .cName{flex:1;min-width:0;font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cityCard .cLv{background:#eeba46;color:#1b1406;font-weight:900;border-radius:9px;padding:2px 9px;font-size:14px;white-space:nowrap}
+#cityCard .cX{flex:0 0 auto;width:38px;min-height:38px;padding:0;border-radius:12px;font-size:16px}
+#cityCard .cState{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:13px;color:#c9d8e6;margin:7px 0 6px}
+#cityCard .cState b{color:#fff}
+#cityCard .cBar{height:7px;border-radius:6px;background:rgba(255,255,255,.13);overflow:hidden;margin:3px 0 9px}
+#cityCard .cBar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2fae72,#86e0a8)}
+#cityCard .cBar.low i{background:linear-gradient(90deg,#d34a36,#ff9b6b)} #cityCard .cBar.work i{background:linear-gradient(90deg,#d98f1f,#ffd97a)}
+#cityCard .cBtns{display:flex;gap:8px}#cityCard .cBtns button{flex:1;min-height:46px;font-size:14px;padding:6px 8px;border-radius:13px}
+@media(min-width:1000px){#panoramaWrap{width:min(95vw,1560px);margin-inline:calc(50% - min(47.5vw,780px))}}
+@media(min-width:760px){#cityCard{inset-inline:auto 14px;width:370px;bottom:14px}}
+body.card-open .cityReset,body.card-open #advisorChar{visibility:hidden}
 #advisorChar .bubble{max-width:132px;font-size:12px}
 #advisorChar .avatar{width:60px;height:76px}
 #advisorFab{display:none!important}
@@ -907,7 +930,7 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
   <div id="playerBar"></div>
   <div id="simpleBar" aria-label="الموارد"></div>
   <div id="atkBar"></div>
-  <div id="panoramaWrap"><div id="panorama"></div>
+  <div id="panoramaWrap"><div id="panorama"></div><div id="cityCard" role="dialog" aria-live="polite"></div>
     <button id="queueChip" onclick="showTab('city');setTimeout(()=>document.getElementById('buildingsGrid')?.scrollIntoView({behavior:'smooth'}),80)"></button>
     <div class="cityHint" data-i18n="cityHint"></div>
     <button class="cityReset ghost" onclick="resetCityView()" data-i18n="cityReset"></button>
@@ -1339,6 +1362,9 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 </nav>
 
 <script src="/vendor/three.min.js"></script>
+<script src="/vendor/city-addons.min.js?v=4.0.0"></script>
+<script src="/city-world.js?v=4.0.0"></script>
+<script src="/city-scene.js?v=4.0.0"></script>
 <script src="/city3d.js?v=3.6.87"></script>
 <script>
 /* ================= i18n ================= */
@@ -2560,6 +2586,52 @@ function panorama2d(c){
   </svg>`;
 }
 
+/* ===== بطاقة المنشأة (الإصدار 4) =====
+   اللمسة الأولى: تقريب وتمييز وبطاقة ببيانات الخادم نفسها (المستوى، السلامة، البناء
+   الجاري، الإنتاج) وبأوامر اللعبة الحالية نفسها. «دخول» يفتح صفحة المبنى الكاملة. */
+let cityCardSel=null,_cityCardTimer=null;
+function hideCityCard(){cityCardSel=null;const el=$('cityCard');if(el){el.classList.remove('on');el.innerHTML='';}
+  document.body.classList.remove('card-open');clearInterval(_cityCardTimer);_cityCardTimer=null;}
+function closeCityCard(){hideCityCard();if(window.City3D&&City3D.clearSelection)City3D.clearSelection();}
+function openCityCard(){const s=cityCardSel;if(!s)return;hideCityCard();showFacility(s.type);}
+function showCityCard(type,hit){
+  if(!type){hideCityCard();return;}
+  type=String(type);
+  if(type.startsWith('sat:')||type.startsWith('satlock:')){hideCityCard();showFacility(type);return;}
+  cityCardSel={type,slot:hit?.slot||1,name:hit?.name||''};renderCityCard(true);
+}
+function renderCityCard(open){
+  const s=cityCardSel,el=$('cityCard');if(!s||!el||!myCity)return;
+  const ar=lang!=='en',land=s.type.startsWith('land:'),fuel=s.type==='fuel_station';
+  let icon='🌱',name=ar?'أرض فارغة':'Empty land',lv=0,rows='',bar='',btns='';
+  const enter=label=>`<button class="primary" onclick="openCityCard()">${label}</button>`;
+  if(land){
+    const plot=(myCity.landPlots||[]).find(x=>x.id===Number(s.type.slice(5)));if(!plot||!plot.empty){closeCityCard();return;}
+    name+=' #'+plot.id;rows=`<span>${ar?'قطعة مخدومة بالطرق جاهزة للبناء':'Serviced parcel, ready to build'}</span>`;
+    btns=enter(ar?'🏗️ ابنِ هنا':'🏗️ Build here');
+  }else{
+    const b=myCity.buildings.find(x=>x.type===s.type);if(!b&&!fuel){closeCityCard();return;}
+    const copy=b?.copies?.find(x=>x.slot===s.slot),cur=s.slot>1?(copy||{level:0,hp:0,maxHp:0}):(b||{level:0});
+    const q=(myCity.construction||[]).find(x=>x.type===s.type&&(x.slot||1)===s.slot);
+    icon=b?.icon||'⛽';lv=cur.level||0;name=s.slot>1&&copy?(ar?copy.nameAr:copy.nameEn):(b?nameOf(b):t('fuelStation'));
+    const prod=((myCity.resources||{}).catalog||[]).filter(r=>r.facilities?.includes(s.type)&&r.production>0);
+    const st=q?`🏗️ ${lv?(ar?'قيد التطوير إلى مستوى ':'Upgrading to level '):(ar?'قيد البناء — مستوى ':'Under construction — level ')}<b>${q.targetLevel}</b> · <b class="cEta" data-at="${q.finishAt}">${durText(Math.max(0,q.finishAt-Date.now()))}</b>`
+      :!lv&&!fuel?`🔨 ${ar?'لم يُبنَ بعد':'Not built yet'}`:cur.maxHp&&cur.hp<cur.maxHp?`⚠️ ${ar?'متضرر':'Damaged'}`:`✅ ${ar?'يعمل':'Operational'}`;
+    rows=`<span>${st}</span>`+(lv&&cur.maxHp?`<span>❤️ <b>${fmt(cur.hp)}</b> / ${fmt(cur.maxHp)}</span>`:'')
+      +prod.map(r=>`<span>${r.icon} <b>+${fmt(r.production)}</b>/${ar?'س':'h'}</span>`).join('')+(fuel?`<span>⛽ <b>${fmt(myCity.fuel)}</b></span>`:'');
+    if(q){const p=Math.max(2,Math.min(100,(Date.now()-q.startedAt)/Math.max(1,q.finishAt-q.startedAt)*100));bar=`<div class="cBar work"><i style="width:${p}%"></i></div>`;}
+    else if(lv&&cur.maxHp){const p=Math.round(cur.hp/cur.maxHp*100);bar=`<div class="cBar ${p<60?'low':''}"><i style="width:${p}%"></i></div>`;}
+    const cost=cur.nextCost??null,unmet=(b?.prereq||[]).find(x=>!x.met),maxed=lv>=(b?.maxLevel||30);
+    btns=enter(ar?'🚪 دخول':'🚪 Enter');
+    if(b&&!q&&cur.hp<cur.maxHp&&lv)btns+=`<button class="ok" onclick="repair('${s.type}',${s.slot})">🔧 ${ar?'إصلاح':'Repair'}<br><span class="gold">${fmt(cur.repairCost||0)}</span></button>`;
+    if(q&&myCity.packInventory?.build_speedup)btns+=`<button class="ok" onclick="speedBuild(${q.id})">⚡ ${ar?'تسريع':'Speed up'}</button>`;
+    if(b&&!q&&!maxed&&cost!=null)btns+=`<button ${unmet||cur.capBlocked?'disabled':''} onclick="${s.slot>1?`buildSlot('${s.type}',${s.slot},false)`:`build('${s.type}')`}">⬆️ ${lv?(ar?'تطوير':'Upgrade'):(ar?'بناء':'Build')}<br><span class="gold">${fmt(cost)}</span></button>`;
+  }
+  el.innerHTML=`<div class="cHead"><span class="cIcon">${icon}</span><span class="cName">${esc(name)}</span>${lv?`<span class="cLv">${ar?'مستوى':'Lv'} ${lv}</span>`:''}
+    <button class="ghost cX" onclick="closeCityCard()" aria-label="${ar?'إغلاق':'Close'}">✕</button></div><div class="cState">${rows}</div>${bar}<div class="cBtns">${btns}</div>`;
+  el.classList.add('on');document.body.classList.add('card-open');
+  if(!_cityCardTimer)_cityCardTimer=setInterval(()=>{if(cityCardSel)document.querySelectorAll('#cityCard .cEta').forEach(e=>{e.textContent=durText(Math.max(0,Number(e.dataset.at)-Date.now()));});},1000);
+}
 function panorama(c){
   const labels={palace:(c.palace?.flag||'👑')+' '+(c.palace?.name||t('panoPalace')),residential:t('panoRes'),market:t('panoMarket'),
     power:t('panoPower'),factory:t('panoFactory'),airDef:t('panoAirDef'),oil:t('panoOil'),
@@ -2586,15 +2658,15 @@ function panorama(c){
     fuel:'fuel_station',iron:'iron_mine',refinery:'oil_refinery',gas:'gas_plant',
     plastic:'plastic_factory',food:'food_factory'};
   for(const[k,ty]of Object.entries(_badge)){const n=_lv(ty);if(n&&labels[k])labels[k]+=' ⭐'+n;}
-  if(window.City3D && City3D.supported()){if(City3D.setQuality)City3D.setQuality(localStorage.getItem('cw_quality')||'auto');if(City3D.mountCity($('panorama'),c,labels,{onSelect:showFacility}))return;}
-  $('panorama').style.height='auto';
+  if(window.City3D && City3D.supported()){if(City3D.setQuality)City3D.setQuality(localStorage.getItem('cw_quality')||'auto');if(City3D.mountCity($('panorama'),c,labels,{onSelect:showFacility,onFocus:showCityCard,onDone:()=>{if(enteredGame)refreshMe();}}))return;}
+  $('panorama').style.height='auto';hideCityCard();
   panorama2d(c);
 }
 let _cityRenderPending=false;
 function renderCity(){ if(currentTab==='war'){_cityRenderPending=true;return;} /* لا إعادة بناء مدينة كاملة أثناء مشهد الهجوم على الخريطة: كانت تجمّد الواجهة لحظة الانطلاق والوصول */
   _cityRenderPending=false;
 if(typeof loadAnnouncements==='function'&&!window._annLoaded){window._annLoaded=1;loadAnnouncements();}
-  const c=myCity; panorama(c); if(selectedFacility&&$('facilityPanel')?.innerHTML){const sf=selectedFacility;selectedFacility=null;showFacility(sf,false);}
+  const c=myCity; panorama(c); if(cityCardSel)renderCityCard(); if(selectedFacility&&$('facilityPanel')?.innerHTML){const sf=selectedFacility;selectedFacility=null;showFacility(sf,false);}
   $('cityTitle').textContent=t('cityOf',{city:c.name,owner:c.owner});
   const ts=$('themeSelect'); if(ts){ts.innerHTML=(c.themeCatalog||[]).map(th=>
     `<option value="${th.id}" ${th.id===c.theme?'selected':''}>${th.icon} ${esc(lang==='en'?th.en:th.ar)}${th.premium?' — '+(th.owned?t('themeOwned'):t('themePremium')):''}</option>`).join('');}
