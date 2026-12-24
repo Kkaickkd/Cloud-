@@ -6640,7 +6640,8 @@ route('GET','/api/events', async (req,res)=>{
 
 /* ---------- تقديم الملفات الثابتة ---------- */
 const PUBLIC_DIR = path.join(__dirname,'public');
-const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8' };
+const MIME = { '.wasm':'application/wasm','.ktx2':'image/ktx2','.glb':'model/gltf-binary','.hdr':'application/octet-stream','.webp':'image/webp','.jpg':'image/jpeg',
+  '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8' };
 const staticCache = new Map(); // path -> {mtime, body, gz, etag, type}
 /* أيقونات PWA من وحدة نصية (base64): تعمل حتى لو لم تُرفع ملفات PNG الثنائية إلى المستودع */
 const embeddedIconCache = new Map();
@@ -6695,7 +6696,7 @@ function serveStatic(req,res,pathname){
   let entry = staticCache.get(file);
   if (!entry || entry.mtime !== mtime) {
     const body = fs.readFileSync(file);
-    entry = { mtime, body, gz: zlib.gzipSync(body,{level:9}),
+    entry = { mtime, body, gz: /\.(?:ktx2|webp|hdr)$/.test(ext) ? body : zlib.gzipSync(body,{level:9}), /* المضغوط أصلًا لا يُضغط ثانية */
       etag: '"' + sha256(body).slice(0,24) + '"', type: MIME[ext]||'application/octet-stream' };
     staticCache.set(file, entry);
   }
@@ -6705,6 +6706,9 @@ function serveStatic(req,res,pathname){
     'Cache-Control': (ext==='.html' || ext==='.js' || base==='sw.js' || ext==='.webmanifest' || ext==='.png')
       ? 'no-cache' : 'public, max-age=604800' };
   if (base === 'sw.js') headers['Service-Worker-Allowed'] = '/';
+  /* محوّل KTX2 (Basis/WASM) يحتاج التجميع الديناميكي: يُسمح به داخل عامل المدينة
+     المعزول وحده، وتبقى سياسة الصفحة نفسها صارمة كما هي */
+  if (base === 'city-worker.js') headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
   if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); res.end(); return true; }
   if (res._acceptGzip && entry.gz.length < entry.body.length) {
     headers['Content-Encoding']='gzip'; headers['Content-Length']=entry.gz.length;

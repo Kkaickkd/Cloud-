@@ -3,13 +3,16 @@
    لا يخزّن أبدًا ردود /api/ (حسابات، مدن، رسائل، جلسات) ولا أي بيانات حساسة.
    عند نشر نسخة جديدة ارفع رقم الإصدار هنا فتُحذف الذاكرة القديمة تلقائيًا. */
 const VERSION = '3.6.87';
-const CACHE = 'sots-shell-' + VERSION + '-ui4';
+const CACHE = 'sots-shell-' + VERSION + '-ui5';
 const CORE = [
   '/',
   '/index.html',
   '/offline.html',
   '/vendor/three.min.js',
   '/city3d.js',
+  '/city-world.js',
+  '/city-scene.js',
+  '/vendor/city-addons.min.js',
   '/manifest.webmanifest',
   '/icons/icon-192-v3662.png',
   '/icons/icon-512-v3662.png',
@@ -30,6 +33,9 @@ const OPTIONAL = [
   '/fonts/OFL-LICENSE.txt'
 ];
 const SHELL = CORE.concat(OPTIONAL);
+/* أصول المدينة (نماذج وخامات): مُعلّمة برقم إصدارها في الرابط ?v= فتُحفظ مرة
+   واحدة عند أول استعمال، وتُحذف نسخها القديمة عند تغيّر الإصدار */
+const CITY_CACHE = 'sots-city-4.0.0';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -44,7 +50,8 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k.startsWith('sots-shell-') && k !== CACHE)
+        keys.filter(k => (k.startsWith('sots-shell-') && k !== CACHE) ||
+                         (k.startsWith('sots-city-') && k !== CITY_CACHE))
             .map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
@@ -70,6 +77,19 @@ self.addEventListener('fetch', event => {
         return (await cache.match('/index.html')) ||
                (await cache.match('/offline.html')) ||
                Response.error();
+      })
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/city/') || url.pathname === '/vendor/basis_transcoder.wasm') {
+    event.respondWith(
+      caches.open(CITY_CACHE).then(async cache => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+        return res;
       })
     );
     return;

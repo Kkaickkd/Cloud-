@@ -1,0 +1,3 @@
+process.env.PLAYER='leaky';process.argv=[process.argv[0],process.argv[1],'/home/user/run-dev','leak','300','700','1','low'];const g=await import('./game.mjs');const {p,sleep,end}=g;const E=f=>p.evaluate(f),W='City3D.getCityStats()',out=[];
+for(let i=0;i<9;i++){for(const l of['medium','low']){await E(`setQuality('${l}')`);await p.waitForFunction(`City3D.getCityStats().loaded&&City3D.getCityStats().level==='${l}'`,{timeout:60000,polling:200});await sleep(l==='low'?4000:300);}const s=await E(W);out.push([s.geo,s.tex,await E('Math.round(performance.memory.usedJSHeapSize/1048576)')]);}
+console.log('geo,tex,heapMB per cycle',JSON.stringify(out));await end();
