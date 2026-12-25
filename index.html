@@ -1969,8 +1969,10 @@ async function api(path,opts={}){
   const {timeoutMs,...rest}=opts;
   const timer=setTimeout(()=>ctl.abort(),timeoutMs||30000);
   let r;
-  try{r=await fetch(path,{credentials:'same-origin',signal:ctl.signal,
-    headers:{'Content-Type':'application/json',...(_getTok()?{Authorization:'Bearer '+_getTok()}:{}),...(rest.headers||{})},...rest,
+  const _tk=_getTok();
+  const _url=_tk?path+(path.includes('?')?'&':'?')+'token='+encodeURIComponent(_tk):path;
+  try{r=await fetch(_url,{credentials:'same-origin',signal:ctl.signal,
+    headers:{'Content-Type':'application/json',...(_tk?{Authorization:'Bearer '+_tk,'X-Cw-Token':_tk}:{}),...(rest.headers||{})},...rest,
     body:rest.body?JSON.stringify(rest.body):undefined});}
   catch(e){clearTimeout(timer);
     const err=new Error(lang==='en'?'Connection timed out — try again':'انقطع الاتصال أو تأخر الخادم — حاول مرة أخرى');

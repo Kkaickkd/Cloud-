@@ -1438,6 +1438,8 @@ function sessionToken(req){
   const c = parseCookies(req).cw_session; if (c) return c;
   const ah = String(req.headers.authorization||'');
   if (ah.startsWith('Bearer ')) { const t = ah.slice(7).trim(); if (t) return t; }
+  const xct = String(req.headers['x-cw-token']||'');
+  if (xct) return xct;
   try { return new URL(req.url, 'http://localhost').searchParams.get('token') || ''; } catch { return ''; }
 }
 function authUser(req){
@@ -6742,7 +6744,7 @@ const server = http.createServer(async (req,res)=>{
     if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout','/api/city','/api/events'].includes(url.pathname)){
       const h=req.headers;
       const cnames=String(h.cookie||'').split(';').map(s=>s.split('=')[0].trim()).filter(Boolean).join(',');
-      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'ua='+String(h['user-agent']||'').slice(0,45),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
+      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'qtoken='+(String(req.url||'').includes('token=')?'YES':'-'),'ua='+String(h['user-agent']||'').slice(0,45),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
       res.on('finish',()=>console.log('[authdebug] ->',req.method,url.pathname,res.statusCode));
     }
     if(req.method==='POST'&&req.headers.origin){
