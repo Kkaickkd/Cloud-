@@ -14,7 +14,7 @@ ok('بذرة مختلفة تعطي حقلًا مختلفًا', JSON.stringify(a)
 
 /* biome diversity over the whole continent */
 const counts = {}; let n = 0, water = 0, finite = true, minY = 1e9, maxY = -1e9;
-for (let gz = -300; gz <= 300; gz += 6) for (let gx = -300; gx <= 300; gx += 6){
+for (let gz = -1200; gz <= 1200; gz += 12) for (let gx = -1200; gx <= 1200; gx += 12){ /* the 2400-wide continent, sampled at the same density as the old 600 world */
   const e = WT.sample(gx, gz);
   if (!Number.isFinite(e.y) || !Number.isFinite(e.moisture) || !Number.isFinite(e.temp)) finite = false;
   minY = Math.min(minY, e.y); maxY = Math.max(maxY, e.y);
@@ -34,13 +34,14 @@ ok('وجود شواطئ', frac('beach') > 0.002);
 
 /* coherent geography: regions where the design puts them */
 const biomeAt = (x, z) => WT.biomeAt(x, z);
-ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-200, 170)));
-ok('الشمال متجمد', biomeAt(-60, -260) === 'snow' || biomeAt(-60, -260) === 'tundra');
-ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(40, 0)));
-ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-180, -80)));
-ok('الواحة وسط الصحراء ماء', WT.sample(-152, 172).y < 0.35);
-ok('البحيرة الوسطى ماء', WT.sample(96, 56).y < 0.35);
-ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-40, -250).temp < WT.sample(-40, 0).temp);
+ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-800, 680)));
+ok('الشمال متجمد', biomeAt(-240, -1040) === 'snow' || biomeAt(-240, -1040) === 'tundra');
+ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(120, -40)));
+ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-720, -320)));
+ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(880, -90)) && WT.sample(-300, 150).mountain < 0.05);
+ok('الواحة وسط الصحراء ماء', WT.sample(-608, 688).y < 0.35);
+ok('البحيرة الوسطى ماء', WT.sample(384, 224).y < 0.35);
+ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-160, -1000).temp < WT.sample(-160, 0).temp);
 
 /* rivers exist as wet carved lines */
 for (const line of WT.RIVERS){

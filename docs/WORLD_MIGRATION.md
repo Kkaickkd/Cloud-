@@ -12,16 +12,23 @@ palace levels, attacks and bases are the same data, re-projected.
 
 - `world-terrain.js` (new, pure/deterministic, no THREE/DOM): seeded value-noise
   fBm + ridged fBm with domain warping; elevation / moisture / temperature fields;
-  continent mask with noise-wobbled coast; two mountain spines, five carved river
+  continent mask with noise-wobbled coast; ten widely-spaced mountain massifs, six carved river
   valleys, five lake basins (incl. a desert oasis lake and a freezing north lake);
   biome classification (`ocean, frozenSea, beach, desert, rockyDesert, grassland,
   forest, savanna, tundra, mountain, snow, frozenLake`) driven by elevation,
   temperature, moisture and latitude — coherent by design (frozen north + high
   peaks, dry south-west desert belt, wet centre/east, temperate south).
-- `external-world.js` (new): chunked terrain (8×8 chunks over a shared 241×241
+- `external-world.js` (new): chunked terrain (8×8 chunks over a shared 481×481
   height grid, global normals → no seams/gaps), smooth biome vertex-colour
   blending (no hard biome borders), animated sea, river ribbons following the
   carved valleys, frozen-lake caps, drifting clouds, fog sky.
+- Overhaul (2026-12-25): continent scaled 600 → 2400 world units (server coords
+  unchanged), mountains reorganised into ten isolated massifs with long open
+  plains between them, tree counts cut several-fold, capitals rebuilt with a
+  canvas facade atlas (the internal-city texture technique, merged per city),
+  gradient sky + soft cloud decks, moving shadow frustum, animated normal-map
+  sea, pooled particle explosions (fireball/smoke/sparks/shockwave/flash) and a
+  pan rig that stays where the user leaves it (1:1 drag, gentle capped glide).
 - Vegetation/rocks: single `InstancedMesh` sets (pine/broadleaf/palm trunks +
   canopies, rocks, bushes) placed by biome/slope/cluster fields, excluded from
   capital footprints. Counts follow quality (`high/medium/low`, `lowEnd` →
