@@ -5,6 +5,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
+/* العالم الخارجي: نفس حقل التضاريس الذي يرسمه المتصفح (world-terrain.js) —
+   الخادم يستخدمه لفرض قاعدة «لا سكن فوق الجبل ولا في المحيط» */
+const WorldTerrain = (() => { try { return require('./world-terrain.js'); } catch (e) { return null; } })();
+function settleRejection(x, y){
+  if (!WorldTerrain) return null;
+  const w = WorldTerrain.gameToWorld(x, y);
+  const env = WorldTerrain.sample(w.x, w.z);
+  if (env.y < 0.8) return 'water';
+  if (env.mountain >= 0.30) return 'mountain';
+  return null;
+}
+function isSettleableCell(x, y){ return !settleRejection(x, y); }
+function settleCityError(kind){
+  return kind === 'mountain'
+    ? new HttpError(400, 'لا يمكن السكن فوق الجبل — اختر مكانًا أقل ارتفاعًا', 'relocate_unsettleable')
+    : new HttpError(400, 'لا يمكن بناء مدينة في المحيط — اختر يابسة', 'relocate_unsettleable');
+}
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -993,11 +1010,24 @@ function balanceFactor(atkPower,defPower,atkPalace,defPalace){
     ar:'⚖️ قوى متقاربة: معركة عادلة بلا تعديل',en:'⚖️ Even powers: a fair fight, no adjustment'};
 }
 function positionFor(cityId){
-  // موضع ثابت مشتق من رقم المدينة (نفسه دائمًا) على خريطة 1000×1000
+  // موضع حتمي مشتق من رقم المدينة على خريطة 10000×10000 — لكن لا مدينة فوق
+  // قمة جبلية ولا في المحيط: المحاولة الأولى هي الاشتقاق الأصلي نفسه، وإن
+  // وقعت على جبل/ماء نعيد التجزئة حتى نهبط على أرض صالحة للسكن.
   let h = (cityId * 2654435761) >>> 0;
-  const x = h % WORLD_W; h = (h >>> 10) ^ (h << 7);
-  const y = (h >>> 0) % WORLD_H;
-  return { x, y };
+  for (let attempt = 0; attempt < 240; attempt++){
+    let x, y;
+    if (attempt === 0){
+      x = h % WORLD_W;
+      const h2 = ((h >>> 10) ^ (h << 7)) >>> 0;
+      y = h2 % WORLD_H;
+    } else {
+      const s2 = (Math.imul(cityId + attempt * 101, 2654435761)) >>> 0;
+      x = s2 % WORLD_W;
+      const s3 = ((s2 >>> 10) ^ (s2 << 7)) >>> 0;
+      y = s3 % WORLD_H;
+    }
+    if (attempt === 239 || isSettleableCell(x, y)) return { x, y };
+  }
 }
 function ensurePosition(city){
   if (city.map_x != null && city.map_y != null) return { x:city.map_x, y:city.map_y };
@@ -6355,11 +6385,14 @@ function relocatePlan(city, body){
     if (!(x>=0&&x<=WORLD_W&&y>=0&&y<=WORLD_H))
       throw new HttpError(400,'اضغط على الكرة الأرضية لاختيار مكان النقل','relocate_invalid');
     to={x:Math.round(x),y:Math.round(y)};
+    const rej = settleRejection(to.x, to.y);
+    if (rej) throw settleCityError(rej);
   } else if (mode==='random') {
     const others0=db.prepare('SELECT map_x,map_y FROM cities WHERE id<>? AND map_x IS NOT NULL').all(city.id);
     to=null;
     for(let i=0;i<80&&!to;i++){
       const cand={x:Math.round(400+Math.random()*9200),y:Math.round(400+Math.random()*9200)};
+      if(!isSettleableCell(cand.x,cand.y)) continue; /* لا قمة جبلية ولا محيط */
       if(distanceDirection(from,cand).distanceKm<1000) continue; /* خطوة ضخمة: 1000 كم على الأقل */
       if(others0.some(o=>distanceDirection({x:o.map_x,y:o.map_y},cand).distanceKm<500)) continue;
       to=cand;
@@ -6372,6 +6405,31 @@ function relocatePlan(city, body){
     const cosLat=Math.max(.2,Math.cos((90-from.y/WORLD_H*180)*Math.PI/180));
     to = { x: Math.round(Math.max(0, Math.min(WORLD_W, from.x + RELOCATE_DIRS[dir][0]/norm*km/(4*cosLat)))),
                y: Math.round(Math.max(0, Math.min(WORLD_H, from.y + RELOCATE_DIRS[dir][1]/norm*km/2))) };
+    if (!isSettleableCell(to.x, to.y)){
+      /* الاتجاه مطلوب لكن الهدف جبل/ماء: امشِ على نفس الشعاع (أطول/أقصر) ثم حوله
+         حتى تجد أرضًا صالحة — النقل بالاتجاه لا يفشل أبدًا بسبب جبل في الطريق */
+      const dxv = to.x - from.x, dyv = to.y - from.y;
+      let found = null;
+      const scales = [1.15, 1.3, 1.5, 1.75, 2, 0.85, 0.7, 0.55];
+      for (const sc of scales){
+        const cand = { x: Math.round(Math.max(0, Math.min(WORLD_W, from.x + dxv * sc))),
+                       y: Math.round(Math.max(0, Math.min(WORLD_H, from.y + dyv * sc))) };
+        if (distanceDirection(from, cand).distanceKm < 10) continue;
+        if (isSettleableCell(cand.x, cand.y)){ found = cand; break; }
+      }
+      if (!found){
+        outer:
+        for (const rad of [300, 700, 1200, 2000])
+          for (let a = 0; a < 8; a++){
+            const cand = { x: Math.round(Math.max(0, Math.min(WORLD_W, to.x + Math.cos(a * Math.PI / 4) * rad))),
+                           y: Math.round(Math.max(0, Math.min(WORLD_H, to.y + Math.sin(a * Math.PI / 4) * rad))) };
+            if (distanceDirection(from, cand).distanceKm < 10) continue;
+            if (isSettleableCell(cand.x, cand.y)){ found = cand; break outer; }
+          }
+      }
+      if (!found) throw new HttpError(400, 'لا توجد أرض صالحة للسكن في هذا الاتجاه — جرّب اتجاهًا آخر', 'relocate_unsettleable');
+      to = found;
+    }
   }
   const movedKm = distanceDirection(from,to).distanceKm;
   if (movedKm < 10)

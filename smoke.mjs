@@ -596,7 +596,7 @@ try {
      && swRes.headers.get('service-worker-allowed')==='/'
      && swText.includes("startsWith('/api/')") && swText.includes('offline.html')
      && swText.includes('caches.delete')
-     && swText.includes("url.pathname.startsWith('/icons/')") && swText.includes("const VERSION = '3.6.89'"));
+     && swText.includes("url.pathname.startsWith('/icons/')") && swText.includes("const VERSION = '3.6.90'"));
   const offRes = await fetch(BASE+'/offline.html');
   const offText = await offRes.text();
   ok('صفحة عدم الاتصال بالعربية والإنجليزية',
@@ -1849,7 +1849,7 @@ try {
        &&homeFav.includes('⭐ المفضلة')&&homeFav.includes('moveSelectedRows')
        &&homeFav.includes('favAction')&&homeFav.includes('subTabFavorites')
        &&homeFav.includes('#tab-chat .mapModeRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))')
-       &&homeFav.includes('إصدار 3.6.89'));
+       &&homeFav.includes('إصدار 3.6.90'));
   }
   { /* التفرقة بين الدردشة الجماعية والخاصة بين مدينة ومدينة، بعدّاد لكلٍّ */
     const grpA=client(),grpB=client();
@@ -1876,7 +1876,7 @@ try {
        &&homeGrp.includes('kindTabGroup')&&homeGrp.includes('kindTabPrivate')
        &&homeGrp.includes('بين مدينة ومدينة فقط')&&homeGrp.includes('يراها جميع اللاعبين')
        &&homeGrp.includes('publicBadge')&&homeGrp.includes('privateBadge')
-       &&homeGrp.includes('showChatKind')&&homeGrp.includes('إصدار 3.6.89'));
+       &&homeGrp.includes('showChatKind')&&homeGrp.includes('إصدار 3.6.90'));
   }
   { /* الرسائل الخاصة كرسائل الجوال: فارغة أولًا، والمراسلة من ضغط المدينة على الخريطة */
     const phA=client(),phB=client();
@@ -1902,7 +1902,7 @@ try {
        &&homePh.includes("actMessage:'✉️ مراسلة'")
        &&atkIdx>0&&msgIdx>atkIdx&&reconIdx>msgIdx
        &&homePh.includes('convRow')&&homePh.includes('backToConversations')
-       &&homePh.includes('لا محادثات بعد')&&homePh.includes('إصدار 3.6.89')
+       &&homePh.includes('لا محادثات بعد')&&homePh.includes('إصدار 3.6.90')
        &&homePh.includes('convSel')&&homePh.includes('deleteSelectedConversations')
        &&homePh.includes('pubSel')&&homePh.includes('deleteSelectedPublic')
        &&homePh.includes('privSel')&&homePh.includes('favSel')
@@ -1937,7 +1937,7 @@ try {
        &&homeLg.includes('/api/session/resume')
        &&!homeLg.includes('refreshMe().then(()=>{if(me)connectEvents();})')
        &&homeLg.includes('لا تدخل اللعبة إلا عند الضغط على «دخول»')
-       &&homeLg.includes('إصدار 3.6.89'));
+       &&homeLg.includes('إصدار 3.6.90'));
     /* 3.6.46: حفظ الدخول — إغلاق وإعادة فتح دون إعادة كتابة كلمة المرور */
     {
       const rawLogin=await fetch(BASE+'/api/login',{method:'POST',
@@ -2109,7 +2109,7 @@ try {
        &&!fgNotifs.some(n=>n.text.includes(temp))
        &&homeUnlock.includes('unlockAccount')&&homeUnlock.includes('ownerSensitive')
        &&homeUnlock.includes('changePasswordCard')&&homeUnlock.includes('كلمة مؤقتة')
-       &&homeUnlock.includes('إصدار 3.6.89'));
+       &&homeUnlock.includes('إصدار 3.6.90'));
 
     /* التواصل مع المالك من شاشة الدخول دون تسجيل دخول */
     const guest=client();
@@ -2257,7 +2257,7 @@ try {
        &&homeBase.includes('baseSpeedIconsHtml')&&homeBase.includes('إنشاء قاعدة')
        &&homeBase.includes('basesBtn')&&homeBase.includes('openMyBases')&&homeBase.includes('goToBase')
        &&homeBase.includes('openAttackBaseSetup')&&homeBase.includes('مهاجمة القاعدة')
-       &&homeBase.includes('إصدار 3.6.89'));
+       &&homeBase.includes('إصدار 3.6.90'));
   }
   /* نقل مبسّط بطلب وليد: عنده بطاقة ← نقل فوري، ما عنده ← طلب شراء ونقل فوري */
   {
@@ -2265,28 +2265,31 @@ try {
     await mover('POST','/api/register',{username:'moverOne',password:'password-m1'});
     const mc=(await mover('POST','/api/city',{name:'مدينة النقل'})).data.city;
     ok('لاعب النقل بلا بطاقة في البداية', !(mc.packInventory?.relocate_advanced>0));
-    const pv=(await mover('POST','/api/city/relocate/preview',{mode:'advanced',x:1200,y:1200})).data;
+    const pv=(await mover('POST','/api/city/relocate/preview',{mode:'advanced',x:5200,y:4800})).data;
     ok('معاينة النقل تعرض سعر طلب الشراء فقط', pv.owned===0&&pv.packPrice>0);
     const buyMove=await mover('POST','/api/city/relocate',
-      {mode:'advanced',x:1200,y:1200,buyIfNeeded:true},{'Idempotency-Key':'buy-move-1'});
+      {mode:'advanced',x:5200,y:4800,buyIfNeeded:true},{'Idempotency-Key':'buy-move-1'});
     ok('طلب الشراء يشتري وينقل فورًا لنفس الموقع بضغطة واحدة',
        buyMove.status===200&&buyMove.data.bought===true
-       &&buyMove.data.to.x===1200&&buyMove.data.to.y===1200
+       &&buyMove.data.to.x===5200&&buyMove.data.to.y===4800
        &&buyMove.data.city.treasury===mc.treasury-buyMove.data.packPrice
        &&!(buyMove.data.city.packInventory?.relocate_advanced>0));
     await mover('POST','/api/city/packs/buy',{packId:'relocate_advanced'});
     const cardMove=await mover('POST','/api/city/relocate',
-      {mode:'advanced',x:1800,y:1800},{'Idempotency-Key':'card-move-1'});
+      {mode:'advanced',x:6000,y:4000},{'Idempotency-Key':'card-move-1'});
     ok('عنده بطاقة: نقل فوري للموقع وتُستهلك البطاقة',
        cardMove.status===200&&cardMove.data.bought===false
-       &&cardMove.data.to.x===1800&&cardMove.data.to.y===1800
+       &&cardMove.data.to.x===6000&&cardMove.data.to.y===4000
        &&!(cardMove.data.city.packInventory?.relocate_advanced>0));
+    const mtnTry=await mover('POST','/api/city/relocate/preview',{mode:'advanced',x:2000,y:3667});
+    ok('السكن فوق الجبل مرفوض رفضًا قاطعًا',
+       mtnTry.status===400&&mtnTry.data.code==='relocate_unsettleable');
     await poor('POST','/api/register',{username:'poorMover',password:'password-p1'});
     const pc=(await poor('POST','/api/city',{name:'مدينة فقيرة'})).data.city;
     const db2=new DatabaseSync(dbFile);
     db2.prepare('UPDATE cities SET treasury=0 WHERE id=?').run(pc.id); db2.close();
     const noFunds=await poor('POST','/api/city/relocate',
-      {mode:'advanced',x:1200,y:1200,buyIfNeeded:true},{'Idempotency-Key':'poor-move-1'});
+      {mode:'advanced',x:5200,y:4800,buyIfNeeded:true},{'Idempotency-Key':'poor-move-1'});
     const pcAfter=(await poor('GET','/api/me')).data.city;
     ok('رصيد لا يكفي: لا شراء ولا نقل ولا بطاقة عالقة',
        noFunds.status===400&&noFunds.data.code==='insufficient_funds'
@@ -2334,7 +2337,7 @@ try {
      !homeBar.includes('sideRail')&&homeBar.includes('questsBadge')
      &&homeBar.includes('grid-template-columns:repeat(6,minmax(0,1fr))')
      &&homeBar.includes('id="unreadBadge"')&&homeBar.includes('rewardsBadge')
-     &&homeBar.includes('openContactOwner()')&&homeBar.includes('إصدار 3.6.89')
+     &&homeBar.includes('openContactOwner()')&&homeBar.includes('إصدار 3.6.90')
      &&homeBar.includes('id="atkBar"')&&homeBar.includes('renderAtkBar')
      &&homeBar.includes('toggleAtkBar')&&homeBar.includes('atkSpeedBtn')
      &&homeBar.indexOf('id="atkBar"')>homeBar.indexOf('id="simpleBar"')
@@ -2356,7 +2359,7 @@ try {
      city3dGrid.includes('addGraticule(root)')&&city3dGrid.includes('خطوط الطول والعرض')
      &&city3dGrid.includes('degreeLabel')&&homeGrid.includes('fmtLatLon(c)')
      &&homeGrid.includes('خط العرض')&&homeGrid.includes('خط الطول')
-     &&homeGrid.includes('إصدار 3.6.89')&&homeGrid.includes('التجسس على المدينة')&&homeGrid.includes('spy_drone'));
+     &&homeGrid.includes('إصدار 3.6.90')&&homeGrid.includes('التجسس على المدينة')&&homeGrid.includes('spy_drone'));
   ok('إضاءة خفيفة مؤقتة عند ضغط موقع النقل أو المدينة ثم تنطفئ',
      city3dGrid.includes('addTapHighlight')&&city3dGrid.includes('إضاءة ثانية واحدة فقط')
      &&city3dGrid.includes('if(age>1)')&&!city3dGrid.includes('0xff5252')
@@ -2442,7 +2445,7 @@ try {
      &&!homeGrid.includes("$('bagTable')")
      &&homeGrid.includes("bag:'الحقيبة'")&&homeGrid.includes('.shopRow{display:flex')
      &&homeGrid.includes('كل نوع للشراء في صف واحد: النوع يمينًا والشراء يسارًا')
-     &&homeGrid.includes("ريال افتراضي")&&homeGrid.includes('إصدار 3.6.89'));
+     &&homeGrid.includes("ريال افتراضي")&&homeGrid.includes('إصدار 3.6.90'));
   ok('المتجر بلا شرح طويل وزر الشراء بالقيمة بالريال فقط وبطاقات أنحف ورمز أكبر',
      !homeGrid.includes('data-i18n="restorePacksText"')
      &&homeGrid.includes("buyPack:'{price} ريال'")&&homeGrid.includes("buyPack:'{price} SAR'")
@@ -2516,7 +2519,7 @@ try {
      &&homeGrid.includes('async function restoreWithPack(packId)')
      &&fs.readFileSync(new URL('../server.js',import.meta.url),'utf8').includes("captureSnapshot(def, 'pre_attack', atk.name)")
      &&fs.readFileSync(new URL('../server.js',import.meta.url),'utf8').includes("ORDER BY CASE kind WHEN 'pre_attack' THEN 0 ELSE 1 END")
-     &&homeGrid.includes('إصدار 3.6.89'));
+     &&homeGrid.includes('إصدار 3.6.90'));
   ok('أيقونة الموارد في الحقيبة/المتجر كل مورد على حدة بخياراته وعدّاد مدته',
      homeGrid.includes('id="resourceBoostList"')&&homeGrid.includes('id="bagActiveBoosts"')
      &&homeGrid.includes('زيادة إنتاج الموارد')&&homeGrid.includes('function renderResourceBoosts')
@@ -2585,7 +2588,7 @@ try {
        &&home70.includes('function exitOwnerVisit')&&home70.includes('function ownerExitToMap')
        &&home70.includes('details class="ownerFold"')
        &&home70.includes('أنت داخل مدينة لاعب')
-       &&home70.includes('إصدار 3.6.89'));
+       &&home70.includes('إصدار 3.6.90'));
     const allCities=await owner('GET','/api/owner/cities');
     ok('من قائمة المالك تعرض له جميع المدن',
        allCities.status===200&&allCities.data.cities.length>=3
@@ -2631,7 +2634,7 @@ try {
     const home72=await (await fetch(BASE+'/')).text();
     const city72=await (await fetch(BASE+'/city3d.js')).text();
     ok('لا شاشة بيضاء عند ضرب المدينة: لوحة الكرة لا تُفصل ولا تُمسح',
-       home72.includes('إصدار 3.6.89')
+       home72.includes('إصدار 3.6.90')
        &&!home72.includes("$('worldMap').innerHTML")
        &&home72.includes("dotsLayer.innerHTML=dotsHtml")
        &&home72.includes('_loadCitiesQueued')
@@ -2649,15 +2652,15 @@ try {
     const units74=['infantry','tank','light_tank','leopard','abrams','merkava','armor','fighter','rafale','typhoon','f35','b52','helicopter','spy_plane','drone','missile','tomahawk','iskander','minuteman','patriot','patrol_boat','destroyer','submarine','carrier'];
     let allArt=true;
     for(const u of units74){
-      const r=await fetch(BASE+`/unit-art/${u}.webp?v=3.6.89`);
+      const r=await fetch(BASE+`/unit-art/${u}.webp?v=3.6.90`);
       const buf=Buffer.from(await r.arrayBuffer());
       if(r.status!==200||!(r.headers.get('content-type')||'').includes('image/webp')
         ||buf.length<5000||buf.toString('ascii',0,4)!=='RIFF'||buf.toString('ascii',8,12)!=='WEBP') allArt=false;
     }
     ok('كل العتاد داخل المصانع بصور حقيقية بالذكاء الاصطناعي لا كرتونية',
-       home74.includes('إصدار 3.6.89')
+       home74.includes('إصدار 3.6.90')
        &&home74.includes('جميع أشكال العتاد داخل المصانع حقيقية مولّدة')
-       &&home74.includes('/unit-art/${u}.webp?v=3.6.89')
+       &&home74.includes('/unit-art/${u}.webp?v=3.6.90')
        &&home74.includes('class="unitArtSvg unitArtImg"')
        &&!home74.includes('uaSky')&&!home74.includes('<svg class="unitArtSvg"')
        &&allArt);
@@ -2667,7 +2670,7 @@ try {
   {
     const home76=await (await fetch(BASE+'/')).text();
     ok('المدينة رجعت كما كانت قبل دون صورة العاصمة الزجاجية',
-       home76.includes('إصدار 3.6.89')
+       home76.includes('إصدار 3.6.90')
        &&home76.includes('City3D.mountCity')
        &&!home76.includes('renderAiCity')
        &&!home76.includes('glass-capital'));
@@ -2696,7 +2699,7 @@ try {
   {
     const home77=await (await fetch(BASE+'/')).text();
     ok('رجوع الجوال صفحة صفحة حتى وسط المدينة ورجوعان للخروج ومهلة 5 دقائق',
-       home77.includes('إصدار 3.6.89')
+       home77.includes('إصدار 3.6.90')
        &&home77.includes('مكدس تنقّل الصفحات لزر رجوع الجوال')
        &&home77.includes('_navStack.pop()')
        &&home77.includes('navApply(_navStack[_navStack.length-1])')
@@ -2715,7 +2718,7 @@ try {
     const home78=await (await fetch(BASE+'/')).text();
     const city78=await (await fetch(BASE+'/city3d.js')).text();
     ok('لا شاشة بيضاء أثناء عودة القوات ولا تكرار للخطأ',
-       home78.includes('إصدار 3.6.89')
+       home78.includes('إصدار 3.6.90')
        &&city78.includes('نافذة الحماية تمتد طوال المسيرة والعودة كلها')
        &&city78.includes('c.returningAttack?.arriveAt||0')
        &&city78.includes('الدقة لا ترتفع تلقائيًا أبدًا')
@@ -2738,7 +2741,7 @@ try {
   {
     const home79=await (await fetch(BASE+'/')).text();
     ok('تقرير المعركة يفصل المهاجم عن المدافع مع القوة قبل وبعد',
-       home79.includes('إصدار 3.6.89')
+       home79.includes('إصدار 3.6.90')
        &&home79.includes('battleSide atk')&&home79.includes('battleSide def')
        &&home79.includes("ar?'المهاجم':'Attacker'")&&home79.includes("ar?'المدافع':'Defender'")
        &&home79.includes('attackerPowerBefore')&&home79.includes('attackerPowerAfter')
@@ -2751,7 +2754,7 @@ try {
   {
     const home80=await (await fetch(BASE+'/')).text();
     ok('شريط الهجوم طبقة عائمة ثابتة لا تحرك الكرة ولا زر التمركز',
-       home80.includes('إصدار 3.6.89')
+       home80.includes('إصدار 3.6.90')
        &&home80.includes('#atkBar{position:fixed;top:116px;left:8px;')
        &&home80.includes('html,body{overflow-x:clip}')
        &&!home80.includes('#atkBar{position:sticky'));
@@ -2773,12 +2776,12 @@ try {
     ok('المدينة 4: WASM بنوعه الصحيح وسياسة الصفحة تبقى صارمة',(await get('/vendor/basis_transcoder.wasm')).t==='application/wasm'
       &&worker.csp.includes('wasm-unsafe-eval')&&!page.csp.includes('unsafe-eval')&&!lay.csp.includes('unsafe-eval'));
   }
-  /* 3.6.89 ببلاغ وليد: أيقونة إنشاء حساب جديد واضحة بجانب الدخول،
+  /* 3.6.90 ببلاغ وليد: أيقونة إنشاء حساب جديد واضحة بجانب الدخول،
      ونجوم الدخول المحفوظ لا تُرسل فارغة، وكلمة المرور 10 أحرف بوضوح */
   {
     const home87=await (await fetch(BASE+'/')).text();
     ok('أيقونة إنشاء حساب جديد واضحة بجانب تسجيل الدخول وتعمل',
-       home87.includes('إصدار 3.6.89')
+       home87.includes('إصدار 3.6.90')
        &&home87.includes('id="registerBtn"')
        &&home87.includes('class="registerBtn"')
        &&home87.includes("onclick=\"auth('register')\"")
@@ -2825,9 +2828,10 @@ try {
     ok('العالم الخارجي: واجهة City3D_mapEffect محفوظة (أصوات وعلامات نار)',
        ewText.includes('attack-launch-sound')&&ewText.includes('attack-hit-sound')
        &&ewText.includes('cityFireUntil')&&ewText.includes('getCityFires'));
-    ok('العالم الخارجي الضخم: قارة 2400 وكتل جبلية منظمة متباعدة وانفجارات جسيمات وأطلس واجهات',
-       wtText.includes('WORLD_UNITS = 2400')&&wtText.includes('CLUSTERS')
-       &&ewText.includes('spawnExplosion')&&ewText.includes('updateFx')&&ewText.includes('facadeAtlasTex'));
+    ok('العالم الخارجي الضخم: قارة 9600 وكتل جبلية منظمة متباعدة وانفجارات جسيمات وأطلس واجهات',
+       wtText.includes('WORLD_UNITS = 9600')&&wtText.includes('CLUSTERS')&&wtText.includes('HEIGHT_SCALE = 120')
+       &&ewText.includes('spawnExplosion')&&ewText.includes('updateFx')&&ewText.includes('facadeAtlasTex')
+       &&ewText.includes('GRID_N = 768')&&ewText.includes('trees: 34000'));
   }
   console.log(`\n✅ نجحت كل الاختبارات (${passed})`);
 } finally { server.kill('SIGTERM'); }

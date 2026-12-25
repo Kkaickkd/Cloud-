@@ -18,10 +18,12 @@ palace levels, attacks and bases are the same data, re-projected.
   forest, savanna, tundra, mountain, snow, frozenLake`) driven by elevation,
   temperature, moisture and latitude — coherent by design (frozen north + high
   peaks, dry south-west desert belt, wet centre/east, temperate south).
-- `external-world.js` (new): chunked terrain (8×8 chunks over a shared 481×481
-  height grid, global normals → no seams/gaps), smooth biome vertex-colour
-  blending (no hard biome borders), animated sea, river ribbons following the
-  carved valleys, frozen-lake caps, drifting clouds, fog sky.
+- `external-world.js` (new): chunked terrain (8×8 chunks over a shared 769×769
+  height grid, global normals → no seams/gaps), biome-led vertex colours with
+  only short transitions (sand stays in the desert belt and on warm shores,
+  snow stays in the frozen north and on high peaks — never inside green
+  country), animated sea, river ribbons following the carved valleys,
+  frozen-lake caps, drifting clouds, fog sky.
 - Overhaul (2026-12-25): continent scaled 600 → 2400 world units (server coords
   unchanged), mountains reorganised into ten isolated massifs with long open
   plains between them, tree counts cut several-fold, capitals rebuilt with a
@@ -29,11 +31,24 @@ palace levels, attacks and bases are the same data, re-projected.
   gradient sky + soft cloud decks, moving shadow frustum, animated normal-map
   sea, pooled particle explosions (fireball/smoke/sparks/shockwave/flash) and a
   pan rig that stays where the user leaves it (1:1 drag, gentle capped glide).
-- Vegetation/rocks: single `InstancedMesh` sets (pine/broadleaf/palm trunks +
-  canopies, rocks, bushes) placed by biome/slope/cluster fields, excluded from
-  capital footprints. Counts follow quality (`high/medium/low`, `lowEnd` →
-  medium), with FPS-based pixel-ratio degradation (never during attack scenes,
-  same policy as the city renderer).
+- Second expansion (2026-12-25): continent scaled again 2400 → 9600 world units
+  (16× the area; server coords still 0..10000, mapped linearly). Relief inflated
+  (HEIGHT_SCALE 46 → 120, tallest summits ≈200 units) with narrower sub-peaks,
+  a steeper massif profile and crest-boosted ridged noise, so the ranges read as
+  sharp real peaks. Settlement rule (server-side, using the same terrain field):
+  no city may be founded, advanced/random-relocated onto ocean or onto a
+  mountain core (`mountain ≥ 0.30`); directional relocation walks along/around
+  its ray to the nearest settleable land. Vegetation is lush again (34k tree
+  targets on high quality) via cell-chunked `InstancedMesh` buckets with real
+  frustum culling; cloud decks reduced to ten larger, higher planes; camera
+  range 30–4600, fog 1900–8800 and the shadow frustum rescaled to match.
+- Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
+  (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
+  biome/slope/cluster fields, excluded from capital footprints; per-cell
+  bounding spheres make frustum culling effective at continent scale. Counts
+  follow quality (`high/medium/low`, `lowEnd` → medium), with FPS-based
+  pixel-ratio degradation (never during attack scenes, same policy as the
+  city renderer).
 - Camera: strategy pan (drag with ground-point tracking + inertia), wheel zoom
   anchored at the cursor, two-finger pinch zoom/pan, keyboard-free design,
   fly-to animations, world/target clamping, steep-near → shallow-overview

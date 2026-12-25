@@ -14,7 +14,7 @@ ok('بذرة مختلفة تعطي حقلًا مختلفًا', JSON.stringify(a)
 
 /* biome diversity over the whole continent */
 const counts = {}; let n = 0, water = 0, finite = true, minY = 1e9, maxY = -1e9;
-for (let gz = -1200; gz <= 1200; gz += 12) for (let gx = -1200; gx <= 1200; gx += 12){ /* the 2400-wide continent, sampled at the same density as the old 600 world */
+for (let gz = -4800; gz <= 4800; gz += 48) for (let gx = -4800; gx <= 4800; gx += 48){ /* the 9600-wide continent, sampled at the same density as the old 600 world */
   const e = WT.sample(gx, gz);
   if (!Number.isFinite(e.y) || !Number.isFinite(e.moisture) || !Number.isFinite(e.temp)) finite = false;
   minY = Math.min(minY, e.y); maxY = Math.max(maxY, e.y);
@@ -23,7 +23,7 @@ for (let gz = -1200; gz <= 1200; gz += 12) for (let gx = -1200; gx <= 1200; gx +
   counts[biome] = (counts[biome] || 0) + 1; n++;
 }
 const frac = k => (counts[k] || 0) / n;
-ok('كل القيم محدودة والارتفاعات ضمن نطاق معقول', finite && minY < -5 && maxY > 35 && maxY < 90);
+ok('كل القيم محدودة والارتفاعات ضمن نطاق معقول', finite && minY < -5 && maxY > 120 && maxY < 300);
 ok('المحيط يشكل نسبة معقولة من العالم', frac('ocean') + frac('frozenSea') > 0.15 && frac('ocean') + frac('frozenSea') < 0.55);
 ok(`وجود غابات خضراء (${(frac('forest') * 100).toFixed(1)}%)`, frac('forest') > 0.10);
 ok(`وجود صحارٍ رملية وصخرية (${((frac('desert') + frac('rockyDesert')) * 100).toFixed(1)}%)`, frac('desert') + frac('rockyDesert') > 0.04);
@@ -34,14 +34,14 @@ ok('وجود شواطئ', frac('beach') > 0.002);
 
 /* coherent geography: regions where the design puts them */
 const biomeAt = (x, z) => WT.biomeAt(x, z);
-ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-800, 680)));
-ok('الشمال متجمد', biomeAt(-240, -1040) === 'snow' || biomeAt(-240, -1040) === 'tundra');
-ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(120, -40)));
-ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-720, -320)));
-ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(880, -90)) && WT.sample(-300, 150).mountain < 0.05);
-ok('الواحة وسط الصحراء ماء', WT.sample(-608, 688).y < 0.35);
-ok('البحيرة الوسطى ماء', WT.sample(384, 224).y < 0.35);
-ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-160, -1000).temp < WT.sample(-160, 0).temp);
+ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-3200, 2720)));
+ok('الشمال متجمد', biomeAt(-960, -4160) === 'snow' || biomeAt(-960, -4160) === 'tundra');
+ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(600, 400)));
+ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-2880, -1280)));
+ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(3520, -360)) && WT.sample(-1200, 600).mountain < 0.05);
+ok('الواحة وسط الصحراء ماء', WT.sample(-2432, 2752).y < 0.35);
+ok('البحيرة الوسطى ماء', WT.sample(1536, 896).y < 0.35);
+ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-640, -4000).temp < WT.sample(-640, 0).temp);
 
 /* rivers exist as wet carved lines */
 for (const line of WT.RIVERS){

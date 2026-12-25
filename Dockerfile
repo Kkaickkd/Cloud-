@@ -3,7 +3,7 @@ FROM node:24-alpine
 
 WORKDIR /app
 
-COPY package.json server.js db.js icons.js units-art.js ./
+COPY package.json server.js db.js icons.js units-art.js world-terrain.js ./
 
 # Create the original public directory structure from root files
 COPY index.html city3d.js city-world.js city-scene.js city-worker.js world-terrain.js external-world.js ui-icons.js sw.js manifest.webmanifest offline.html ./public/

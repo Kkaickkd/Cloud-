@@ -7,8 +7,8 @@
 (function (global) {
 'use strict';
 var GAME_W = 10000, GAME_H = 10000;
-var WORLD_UNITS = 2400, HALF = WORLD_UNITS / 2; /* vast continent: server coords 0..10000 map onto +-1200 world units */
-var SEA_E = 0.32, HEIGHT_SCALE = 46;
+var WORLD_UNITS = 9600, HALF = WORLD_UNITS / 2; /* immense continent: server coords 0..10000 map onto +-4800 world units */
+var SEA_E = 0.32, HEIGHT_SCALE = 120; /* relief inflated for genuinely tall, sharp massifs */
 var DEFAULT_SEED = 20251225;
 
 function clamp01(x){ return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -68,31 +68,31 @@ function distToPolyline(px, pz, line){
    open country before the next massif: the "one big mountain, a very long
    plain, the next mountain" pattern, repeated across the continent. */
 var CLUSTERS = [
-  { x: -720, z: -320, core: 150, outer: 315, amp: 1.00, seed: 11 },  /* NW great range */
-  { x: -140, z: -790, core: 145, outer: 300, amp: 0.95, seed: 23 },  /* north range */
-  { x: 540,  z: -690, core: 165, outer: 335, amp: 1.05, seed: 37 },  /* NE great range */
-  { x: 880,  z: -90,  core: 150, outer: 315, amp: 1.00, seed: 41 },  /* east range */
-  { x: 430,  z: 390,  core: 130, outer: 275, amp: 0.90, seed: 53 },  /* central-east range */
-  { x: 890,  z: 630,  core: 145, outer: 300, amp: 0.95, seed: 67 },  /* SE range */
-  { x: 90,   z: 830,  core: 135, outer: 285, amp: 0.92, seed: 71 },  /* south range */
-  { x: -560, z: 560,  core: 125, outer: 265, amp: 0.85, seed: 83 },  /* SW desert range */
-  { x: -950, z: 180,  core: 140, outer: 295, amp: 0.95, seed: 97 },  /* west coastal range */
-  { x: -70,  z: -40,  core: 95,  outer: 205, amp: 0.72, seed: 103 }, /* central highland */
+  { x: -2880, z: -1280, core: 600, outer: 1260, amp: 1.00, seed: 11 },  /* NW great range */
+  { x: -560,  z: -3160, core: 580, outer: 1200, amp: 0.95, seed: 23 },  /* north range */
+  { x: 2160,  z: -2760, core: 660, outer: 1340, amp: 1.05, seed: 37 },  /* NE great range */
+  { x: 3520,  z: -360,  core: 600, outer: 1260, amp: 1.00, seed: 41 },  /* east range */
+  { x: 1720,  z: 1560,  core: 520, outer: 1100, amp: 0.90, seed: 53 },  /* central-east range */
+  { x: 3560,  z: 2520,  core: 580, outer: 1200, amp: 0.95, seed: 67 },  /* SE range */
+  { x: 360,   z: 3320,  core: 540, outer: 1140, amp: 0.92, seed: 71 },  /* south range */
+  { x: -2240, z: 2240,  core: 500, outer: 1060, amp: 0.85, seed: 83 },  /* SW desert range */
+  { x: -3800, z: 720,   core: 560, outer: 1180, amp: 0.95, seed: 97 },  /* west coastal range */
+  { x: -280,  z: -160,  core: 380, outer: 820,  amp: 0.72, seed: 103 }, /* central highland */
 ];
 var RIVERS = [
-  [[-600,-100],[-260,72],[32,136],[288,232],[580,376],[928,488],[1200,568]],
-  [[-800,-500],[-500,-608],[-208,-568],[-88,-848],[-136,-1200]],
-  [[728,-488],[648,-128],[768,232],[848,608],[928,1200]],
-  [[-856,472],[-688,632],[-568,792],[-488,1032],[-448,1200]],
-  [[-48,-968],[8,-608],[64,-248],[24,152],[-64,552],[-24,952],[40,1200]],
-  [[430,390],[385,545],[325,665],[300,700],[355,865],[330,1060],[350,1200]],
+  [[-2400,-400],[-1040,288],[128,544],[1152,928],[2320,1504],[3712,1952],[4800,2272]],
+  [[-3200,-2000],[-2000,-2432],[-832,-2272],[-352,-3392],[-544,-4800]],
+  [[2912,-1952],[2592,-512],[3072,928],[3392,2432],[3712,4800]],
+  [[-3424,1888],[-2752,2528],[-2272,3168],[-1952,4128],[-1792,4800]],
+  [[-192,-3872],[32,-2432],[256,-992],[96,608],[-256,2208],[-96,3808],[160,4800]],
+  [[1720,1560],[1540,2180],[1300,2660],[1200,2800],[1420,3460],[1320,4240],[1400,4800]],
 ];
 var LAKES = [
-  { x: 384,  z: 224,  r: 156, d: 0.52 },  /* central green lake */
-  { x: -168, z: -608, r: 120, d: 0.44 },  /* northern (freezes) lake */
-  { x: -608, z: 688,  r: 102, d: 0.46 },  /* desert oasis lake */
-  { x: 712,  z: -352, r: 132, d: 0.42 },  /* eastern lake */
-  { x: 300,  z: 700,  r: 126, d: 0.40 },  /* southern lake */
+  { x: 1536,  z: 896,   r: 624, d: 0.52 },  /* central green lake */
+  { x: -672,  z: -2432, r: 480, d: 0.44 },  /* northern (freezes) lake */
+  { x: -2432, z: 2752,  r: 408, d: 0.46 },  /* desert oasis lake */
+  { x: 2848,  z: -1408, r: 528, d: 0.42 },  /* eastern lake */
+  { x: 1200,  z: 2800,  r: 504, d: 0.40 },  /* southern lake */
 ];
 function createField(seed){
   seed = (seed == null ? DEFAULT_SEED : seed) | 0;
@@ -103,23 +103,23 @@ function createField(seed){
       if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0];
       if (p[1] < mnz) mnz = p[1]; if (p[1] > mxz) mxz = p[1];
     });
-    return { line: line, mnx: mnx - 200, mnz: mnz - 200, mxx: mxx + 200, mxz: mxz + 200 };
+    return { line: line, mnx: mnx - 800, mnz: mnz - 800, mxx: mxx + 800, mxz: mxz + 800 };
   });
   function warp(x, z){
-    var qx = fbm(x * 0.006 + 40, z * 0.006 + 40, 3, seed + 5);
-    var qy = fbm(x * 0.006 + 90, z * 0.006 + 90, 3, seed + 9);
-    return [x + (qx - 0.5) * 205, z + (qy - 0.5) * 205];
+    var qx = fbm(x * 0.0015 + 40, z * 0.0015 + 40, 3, seed + 5);
+    var qy = fbm(x * 0.0015 + 90, z * 0.0015 + 90, 3, seed + 9);
+    return [x + (qx - 0.5) * 820, z + (qy - 0.5) * 820];
   }
   function sample(gx, gz){
     var nx = gx / HALF, nz = gz / HALF;
     var w = warp(gx, gz), wx = w[0], wz = w[1];
     /* Rounded-square continent mask with a noise-wobbled coastline */
     var rr = Math.pow(Math.pow(Math.abs(nx), 2.6) + Math.pow(Math.abs(nz), 2.6), 1 / 2.6);
-    rr += (fbm(wx * 0.005, wz * 0.005, 3, seed + 11) - 0.5) * 0.24;
+    rr += (fbm(wx * 0.00125, wz * 0.00125, 3, seed + 11) - 0.5) * 0.24;
     var landMask = smoothstep(1.14, 0.76, rr);
-    var base = fbm(wx * 0.0105, wz * 0.0105, 5, seed);
-    var detail = fbm(wx * 0.046, wz * 0.046, 3, seed + 17);
-    var hills = fbm(wx * 0.030, wz * 0.030, 4, seed + 19) * 0.13;
+    var base = fbm(wx * 0.002625, wz * 0.002625, 5, seed);
+    var detail = fbm(wx * 0.0115, wz * 0.0115, 3, seed + 17);
+    var hills = fbm(wx * 0.0075, wz * 0.0075, 4, seed + 19) * 0.13;
     var mountain = 0;
     for (var s = 0; s < CLUSTERS.length; s++){
       var cl = CLUSTERS[s];
@@ -131,19 +131,19 @@ function createField(seed){
         var bang = cl.seed * 1.37 + b * 2.11;
         var brad = b === 0 ? 0 : cl.core * (0.38 + 0.16 * b);
         var bpx = cl.x + Math.cos(bang) * brad, bpz = cl.z + Math.sin(bang) * brad;
-        var sig = cl.core * (b === 0 ? 0.95 : 0.72);
+        var sig = cl.core * (b === 0 ? 0.82 : 0.60);
         var ddx = gx - bpx, ddz = gz - bpz;
         var wgt = b === 0 ? 1.0 : 0.82 - b * 0.12;
         mass += wgt * Math.exp(-(ddx * ddx + ddz * ddz) / (sig * sig));
       }
-      var prof = Math.pow(clamp01(mass), 1.25);
-      var ridge = clamp01(0.62 * ridgedFbm(wx * 0.0085 + cl.seed, wz * 0.0085, 4, seed + 1000 + cl.seed)
-        + 0.38 * ridgedFbm(wx * 0.021, wz * 0.021, 3, seed + 3000 + cl.seed * 3));
-      var mv = prof * cl.amp * (0.34 + 0.88 * ridge);
+      var prof = Math.pow(clamp01(mass), 1.5);
+      var ridge = clamp01(0.62 * ridgedFbm(wx * 0.002125 + cl.seed, wz * 0.002125, 4, seed + 1000 + cl.seed)
+        + 0.38 * ridgedFbm(wx * 0.00525, wz * 0.00525, 3, seed + 3000 + cl.seed * 3));
+      var mv = prof * cl.amp * (0.20 + 1.25 * Math.pow(ridge, 1.7));
       if (mv > mountain) mountain = mv;
     }
     mountain = clamp01(mountain);
-    var e = -0.40 + landMask * (0.98 + (base - 0.48) * 0.60 + hills + (detail - 0.5) * 0.10 + mountain * 0.92);
+    var e = -0.40 + landMask * (0.98 + (base - 0.48) * 0.60 + hills + (detail - 0.5) * 0.10 + mountain * 1.18);
     e -= (1 - landMask) * 0.22;
     /* Inland lake basins */
     var lakeInf = 0, lakeDistN = Infinity;
@@ -163,8 +163,8 @@ function createField(seed){
       var rd2 = distToPolyline(gx, gz, rb.line);
       if (rd2 < riverDist) riverDist = rd2;
     }
-    var riverWet = Math.exp(-Math.pow(riverDist / 55, 2));
-    e -= 0.17 * Math.exp(-Math.pow(riverDist / 38, 2)) * landMask;
+    var riverWet = Math.exp(-Math.pow(riverDist / 220, 2));
+    e -= 0.17 * Math.exp(-Math.pow(riverDist / 152, 2)) * landMask;
     /* Moisture: wet east & centre, dry south-west desert belt, wetter near
        water, drier on high ridges. */
     var moistF = fbm(wx * 0.0085, wz * 0.0085 + 60, 4, seed + 31);
@@ -197,11 +197,11 @@ function classifyBiome(env){
     return 'ocean';
   }
   if (env.temp < 0.30) return 'snow';
-  if (y > 33 || env.mountain > 0.52) return env.temp < 0.48 ? 'snow' : 'mountain';
+  if (y > 95 || env.mountain > 0.52) return env.temp < 0.48 ? 'snow' : 'mountain';
   if (env.mountain > 0.34) return 'mountain';
   if (y < 1.7 && env.temp > 0.38) return 'beach';
   if (env.temp > 0.50 && env.moisture < 0.30){
-    return env.mountain > 0.16 || y > 15 ? 'rockyDesert' : 'desert';
+    return env.mountain > 0.16 || y > 40 ? 'rockyDesert' : 'desert';
   }
   if (env.temp < 0.44 && env.moisture < 0.52) return 'tundra';
   if (env.moisture >= 0.52) return 'forest';
@@ -238,7 +238,7 @@ function capitalTier(c){
   if ((c.warPowerApprox || 0) >= 25000) tier++;
   return clamp(tier, 0, 5);
 }
-function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 1.5; } /* x1.5: cities keep a readable presence on the 4x-bigger continent */
+function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 3.0; } /* x3: cities stay readable on the 16x continent */
 
 var api = {
   GAME_W: GAME_W, GAME_H: GAME_H, WORLD_UNITS: WORLD_UNITS, HALF: HALF,

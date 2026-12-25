@@ -124,12 +124,12 @@ const stats = global.City3D.getWorldStats();
 console.log('   stats:', stats);
 ok('إحصاءات العالم: ٦ مواقع (مدن+قاعدة)', stats && stats.cities === 6);
 ok('تضاريس مقسمة ٦٤ قطعة', stats && stats.chunks === 64);
-ok('أشجار مخفّضة جذريًا على القارة الأكبر (كانت 8500 هدفًا على عالم أصغر ١٦ مرة)', stats && stats.trees > 2500 && stats.trees < 7000);
+ok('غابات كثيفة على القارة الأوسع (هدف الجودة العالية 34000)', stats && stats.trees > 15000 && stats.trees <= 34000);
 ok('صخور وشجيرات مثبّتة', stats && stats.rocks > 100 && stats.bushes > 100);
 
 /* view internals: terrain seams/capitals/proxies real */
 const view = global.ExternalWorld._viewForTest();
-ok('شبكة ارتفاعات كاملة بلا فواصل', !!view.grid && view.grid.heights.length === 481 * 481);
+ok('شبكة ارتفاعات كاملة بلا فواصل', !!view.grid && view.grid.heights.length === 769 * 769);
 ok('لكل موقع وكيل نقر (proxy) وموضع مدينة', view.cityProxies.length === 6 && view.cityPos.me && view.cityPos[2] && view.cityPos['base9']);
 ok('موضع الذات عند إحداثيات الخادم المحوّلة', Math.abs(view.cityPos.me.x) < 0.01 && Math.abs(view.cityPos.me.z) < 0.01);
 let triCount = 0, nanVerts = 0;
@@ -150,7 +150,7 @@ global.City3D.focusPoint(5350, 4650);
 await new Promise(r => setTimeout(r, 980)); /* flyTo is wall-clock based, like a real browser */
 pump(4);
 const after = global.City3D.getGlobeState();
-ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 84) < 10 && Math.abs(after.tz - (-84)) < 10 && after.dist < before.dist + 10);
+ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 336) < 12 && Math.abs(after.tz - (-336)) < 12 && after.dist < before.dist + 10);
 global.City3D.focusSelf();
 await new Promise(r => setTimeout(r, 980));
 pump(4);

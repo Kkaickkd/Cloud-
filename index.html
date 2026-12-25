@@ -38,7 +38,7 @@ h2{font-size:20px;font-weight:800;margin:16px 0 9px} h3{font-size:17px;font-weig
 input,select,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid #33506e;background:#0f1c2b;color:var(--txt);font-size:16px;margin:5px 0}
 button{border:0;border-radius:13px;padding:13px 16px;font-size:16px;font-weight:700;background:linear-gradient(180deg,#2e86c1,#1f6396);color:#fff;cursor:pointer;min-height:48px;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.18)}
 button:active{transform:scale(.97)} button.primary{background:linear-gradient(180deg,#f39c3c,#d96f12)} button.danger{background:var(--bad)}
-/* 3.6.89 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
+/* 3.6.90 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
 button.registerBtn{background:linear-gradient(180deg,#1e9e6a,#147a4f);border:2px solid #ffd97a;font-size:17px;font-weight:900;min-height:56px;box-shadow:0 8px 20px rgba(20,122,79,.45),inset 0 1px 0 rgba(255,255,255,.25)}
 button#loginBtn{min-height:56px;font-size:17px;font-weight:900}
 button.ok{background:var(--ok)} button.ghost{background:linear-gradient(180deg,#27435f,#1c3049)} button:disabled{opacity:.45}
@@ -1375,9 +1375,9 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 <script src="/vendor/city-addons.min.js?v=4.0.0"></script>
 <script src="/city-world.js?v=4.0.0"></script>
 <script src="/city-scene.js?v=4.0.0"></script>
-<script src="/world-terrain.js?v=3.6.89"></script>
-<script src="/external-world.js?v=3.6.89"></script>
-<script src="/city3d.js?v=3.6.89"></script>
+<script src="/world-terrain.js?v=3.6.90"></script>
+<script src="/external-world.js?v=3.6.90"></script>
+<script src="/city3d.js?v=3.6.90"></script>
 <script>
 /* ================= i18n ================= */
 const I18N = {
@@ -1881,7 +1881,7 @@ const RESOURCE_META={iron:{ar:'حديد',en:'Iron',icon:'⛏️'},oil:{ar:'نف�
    بالذكاء الاصطناعي بدل الكرتونية (صور واقعية لكل وحدة من الوحدات الأربع والعشرين) */
 function unitArtSvg(a){
   const u=String(a.unit||'').replace(/[^a-z0-9_]/g,'');
-  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.89" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
+  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.90" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
 }
 const recipeText=r=>Object.entries(r||{}).map(([k,v])=>
   `${RESOURCE_META[k]?.icon||''} ${lang==='en'?RESOURCE_META[k]?.en:RESOURCE_META[k]?.ar} ${fmt(v)}`).join(' • ')||'—';
@@ -2003,7 +2003,7 @@ function clearSavedPasswordStars(){const pw=$('password');if(!pw||pw.dataset.sav
 function passwordIsSavedMask(){const pw=$('password');
   return !!pw&&!savedPasswordEdited&&pw.dataset.savedMask==='1'&&pw.value===SAVED_PW_STARS;}
 async function auth(kind){
-  /* صفحة الدخول الجديدة (3.6.89): تدفق مباشر وواضح —
+  /* صفحة الدخول الجديدة (3.6.90): تدفق مباشر وواضح —
      تسجيل/دخول بالتوكن ثم إلى شاشة تسمية المدينة أو اللعبة فورًا،
      مع رسالة خطأ ظاهرة دائمًا في #authMsg بدل صمت أو دوران. */
   const btn=kind==='register'?$('registerBtn'):$('loginBtn'); if(btn)btn.disabled=true;
@@ -6464,7 +6464,7 @@ window.addEventListener('attack-clean-scene',e=>{
   document.body.classList.toggle('attack-clean',!!(e.detail&&e.detail.on));
 });
 </script>
-<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.89</div><script>
+<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.90</div><script>
 /* استجابة فورية للمس: حلقة ضوئية واهتزاز خفيف (لا تغير منطق الأزرار) */
 addEventListener('pointerdown',function(e){
   var b=e.target.closest&&e.target.closest('button');
