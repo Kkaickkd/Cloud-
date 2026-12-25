@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json server.js db.js icons.js units-art.js ./
 
 # Create the original public directory structure from root files
-COPY index.html city3d.js city-world.js city-scene.js city-worker.js ui-icons.js sw.js manifest.webmanifest offline.html ./public/
+COPY index.html city3d.js city-world.js city-scene.js city-worker.js world-terrain.js external-world.js ui-icons.js sw.js manifest.webmanifest offline.html ./public/
 COPY three.min.js city-addons.min.js basis_transcoder.js basis_transcoder.wasm meshopt_decoder.js ./public/vendor/
 # City v4 assets: GLB (Meshopt), KTX2 textures, sky, layout
 COPY city ./public/city

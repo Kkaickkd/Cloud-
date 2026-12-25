@@ -1365,6 +1365,8 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 <script src="/vendor/city-addons.min.js?v=4.0.0"></script>
 <script src="/city-world.js?v=4.0.0"></script>
 <script src="/city-scene.js?v=4.0.0"></script>
+<script src="/world-terrain.js?v=3.6.87"></script>
+<script src="/external-world.js?v=3.6.87"></script>
 <script src="/city3d.js?v=3.6.87"></script>
 <script>
 /* ================= i18n ================= */
@@ -1377,10 +1379,10 @@ ar:{title:'🏙️ البقاء للأقوى',welcome:'أهلًا بك أيها 
  peaceTitle:'🕊️ حمامة السلام — تمنع أي هجوم على مدينتك',peace1h:'ساعة',peace6h:'6 ساعات',peace24h:'يوم',
  buildingsTitle:'🏗️ المنشآت — بناء وتطوير وإصلاح',armyTitle:'⚔️ جيشي — نوع العتاد وعدده',
  bagTitle:'🎒 الحقيبة — بطاقاتك الشرائية الممتلكة',warTitle:'🚀 الحرب — هاجم مدن اللاعبين',
- mapModeGlobe:'🌍 الكرة الأرضية',mapModeFlat:'🗺️ خريطة مسطحة وقائمة',
- globeHint:'اسحب لتدوير الكرة الأرضية، وقرّب بإصبعين، والمس مدينة لعرض خيارات الاستطلاع والهجوم.',
- globeBadge:'كرة حرب واسعة — المدن متباعدة حول العالم',globeSelected:'المدينة المختارة على الكرة',
- globeViewOptions:'عرض خيارات الاستطلاع والهجوم',globeOwnCity:'هذه مدينتك على الكرة الأرضية',
+ mapModeGlobe:'🌍 العالم الخارجي',mapModeFlat:'🗺️ خريطة مسطحة وقائمة',
+ globeHint:'اسحب للتنقّل في العالم الخارجي، وقرّب بالعجلة أو بإصبعين، والمس عاصمة لعرض خيارات الاستطلاع والهجوم.',
+ globeBadge:'عالم خارجي واسع — عواصم الأمم على قارة مترامية الأطراف',globeSelected:'العاصمة المختارة في العالم الخارجي',
+ globeViewOptions:'عرض خيارات الاستطلاع والهجوم',globeOwnCity:'هذه عاصمتك في العالم الخارجي',
  cityGrowth:'مدينتك تنمو مع مستوى القصر: من قرية صغيرة إلى عاصمة شاهقة.',
  resourcesTitle:'⛏️ موارد الدولة — حديد ونفط وغاز وبلاستيك وغذاء',
  resourceNote:'النفط الخام للتصنيع، والوقود المكرر منه لتشغيل الطائرات والقوات. الإنتاج +{prod}، والغذاء {foodNet}/ساعة بعد إطعام السكان والجيش.',
@@ -1420,7 +1422,7 @@ facilityClose:'إغلاق',facilityGoCard:'بطاقة التطوير',palaceEnte
  storageNote:'المخزن يعرض الصواريخ والعتاد والوقود والذخيرة والبطاقات بأعدادها الحقيقية وسعاتها.',
  oilNote:'كلما طوّرت آبار النفط زاد دخل الريال وإنتاج الوقود الذي يغذي محطات الوقود وهجماتك.',
  fuelNote:'محطات الوقود مرتبطة بمخزون وقود مدينتك وآبار النفط؛ اشترِ وقودًا أو طوّر النفط لزيادته.',
- warText:'هذه كرة أرضية واسعة بمدن متباعدة حول العالم. دوّرها بالسحب وقرّب بإصبعين، والمس مدينة للاستطلاع عليها أو إرسال طائرة تجسس أو مسيّرة، أو غزوها بريًا أو صاروخيًا أو جويًا أو بكل الجيش معًا. القوة المعروضة تقريبية، والتفاصيل الدقيقة تظهر بالاستطلاع. المدن تحت حمامة السلام لا تُغزى.', warTextOld:'هذه خريطة المدن حولك. اضغط مدينة للاستطلاع عليها أو إرسال طائرة تجسس أو مسيّرة، أو غزوها بريًا أو صاروخيًا أو جويًا أو بكل الجيش معًا. القوة المعروضة تقريبية، والتفاصيل الدقيقة تظهر بالاستطلاع. المدن تحت حمامة السلام لا تُغزى.',
+ warText:'هذا عالم خارجي واسع متصل بجبال وصحارٍ وغابات وسهول متجمدة وبحار وأنهار، وعواصم الأمم مبنية عليه وتتطور مع تقدم دولها. اسحب للتنقل وقرّب بالعجلة أو بإصبعين، والمس عاصمة للاستطلاع عليها أو إرسال طائرة تجسس أو مسيّرة، أو غزوها بريًا أو صاروخيًا أو جويًا أو بكل الجيش معًا. القوة المعروضة تقريبية، والتفاصيل الدقيقة تظهر بالاستطلاع. المدن تحت حمامة السلام لا تُغزى.', warTextOld:'هذه خريطة المدن حولك. اضغط مدينة للاستطلاع عليها أو إرسال طائرة تجسس أو مسيّرة، أو غزوها بريًا أو صاروخيًا أو جويًا أو بكل الجيش معًا. القوة المعروضة تقريبية، والتفاصيل الدقيقة تظهر بالاستطلاع. المدن تحت حمامة السلام لا تُغزى.',
  searchCity:'ابحث عن مدينة أو لاعب أو إحداثيات X,Y',
  attacksTitle:'⚔️ الهجمات المنطلقة والقادمة',
  attacksText:'الهجوم يُحسم عند وصوله فقط: أبعد مدينة ~15 دقيقة والأقرب أسرع. حمامة السلام تمنع إطلاق هجوم جديد ولا توقف هجومًا انطلق قبلها.',
@@ -1537,10 +1539,10 @@ en:{title:'🏙️ Survival of the Strongest',welcome:'Welcome, Commander 🎖�
  peaceTitle:'🕊️ Peace Dove — blocks any attack on your city',peace1h:'1 hour',peace6h:'6 hours',peace24h:'1 day',
  buildingsTitle:'🏗️ Facilities — build, upgrade, repair',cityLookTitle:'🎨 My city look & name',myPalaceTitle:'👑 My Palace — King of the City',myPalaceText:'Your own palace at the heart of your city: name it, choose its style and flag, and upgrade it to level 30 to grow grander. All buildings are generated in-game in a natural modern style.',savePalace:'Save palace customization',palaceSaved:'✅ Palace customization saved',palaceOf:'{flag} {name} — level {lv}/30',kingOf:'👑 King of {city} — {rank}',possessions:'💎 My possessions: treasury {treasury} virtual SAR • war power {power} • aircraft {air} • missiles {missiles} • ships & submarines {naval} • cards & packs {packs} • active boosts {boosts} • assigned commanders {commanders}',palaceNamePh:'Your palace name (e.g. Palace of Light)',cityLookText:'Change your city theme (Dubai/oasis/coastal free; premium themes need a shop card) and rename it as you wish once every 7 days. All textures are generated in-game.',applyTheme:'Apply theme',renameCity:'Rename',qualityLabel:'Graphics quality & smoothness:',qualityAuto:'Auto (by device)',qualityHigh:'High',qualityMedium:'Medium',qualityLow:'Low (fastest)',themeApplied:'✅ City theme changed',renamed:'✅ City renamed',themePremium:'Premium — needs a theme card',themeOwned:'Owned',armyTitle:'⚔️ My Army — equipment & counts',
  bagTitle:'🎒 Bag — your purchased cards',warTitle:'🚀 War — attack other players’ cities',
- mapModeGlobe:'🌍 Earth globe',mapModeFlat:'🗺️ Flat map & list',
- globeHint:'Drag to rotate the Earth, pinch to zoom, and tap a city for recon and attack options.',
- globeBadge:'A vast war globe — cities spread around the world',globeSelected:'Selected city on the globe',
- globeViewOptions:'View recon & attack options',globeOwnCity:'This is your city on the Earth globe',
+ mapModeGlobe:'🌍 External world',mapModeFlat:'🗺️ Flat map & list',
+ globeHint:'Drag to pan across the external world, zoom with the wheel or pinch, and tap a capital for recon and attack options.',
+ globeBadge:'A vast external world — nation capitals across a huge continent',globeSelected:'Selected capital in the external world',
+ globeViewOptions:'View recon & attack options',globeOwnCity:'This is your capital in the external world',
  cityGrowth:'Your city grows with Palace level: from a small village to a towering capital.',
  resourcesTitle:'⛏️ State resources — iron, oil, gas, plastic & food',
  resourceNote:'Crude oil is for manufacturing; refined fuel from it runs aircraft and forces. Production +{prod}; food {foodNet}/hour after feeding population & army.',
@@ -1580,7 +1582,7 @@ facilityClose:'Close',facilityGoCard:'Upgrade card',palaceEnter:'👑 Enter my p
  storageNote:'The warehouse shows your real missiles, equipment, fuel, ammo and cards with their capacities.',
  oilNote:'Upgrading oil wells raises riyal income and the fuel production feeding your fuel stations and attacks.',
  fuelNote:'Fuel stations draw on your city fuel stock and oil wells; buy fuel or upgrade oil to raise it.',
- warText:'This is a vast Earth globe with cities spread around the world. Drag to rotate it, pinch to zoom, and tap a city to recon it, send a spy plane or drone, or invade by ground, missiles, air, naval, or your whole army combined. Shown power is approximate; exact details come from recon. Peace Dove cities cannot be invaded.', warTextOld:'This is the map of cities around you. Tap a city to recon it, send a spy plane or drone, or invade by ground, missiles, air, or your whole army combined. Shown power is approximate; exact details come from recon. Peace Dove cities cannot be invaded.',
+ warText:'This is a vast continuous external world of mountains, deserts, forests, frozen plains, seas and rivers, with nation capitals built across it that grow as their nations advance. Drag to pan, zoom with the wheel or pinch, and tap a capital to recon it, send a spy plane or drone, or invade by ground, missiles, air, naval, or your whole army combined. Shown power is approximate; exact details come from recon. Peace Dove cities cannot be invaded.', warTextOld:'This is the map of cities around you. Tap a city to recon it, send a spy plane or drone, or invade by ground, missiles, air, or your whole army combined. Shown power is approximate; exact details come from recon. Peace Dove cities cannot be invaded.',
  searchCity:'Search city, player, or coordinates X,Y',
  attacksTitle:'⚔️ Outgoing & incoming attacks',
  attacksText:'Attacks resolve only on arrival: farthest city ~15 min, nearer is faster. Peace Dove blocks new launches but does not stop an attack already launched.',
@@ -4301,7 +4303,7 @@ function startAdvancedRelocate(){
   relocatePicking=true;showTab('war');
   setTimeout(()=>{window.City3D&&City3D.setPickMode&&City3D.setPickMode(true);
     window.scrollTo({top:0,behavior:'smooth'});},350);
-  toast(lang==='en'?'🎯 Tap anywhere on the globe to choose your new location':'🎯 اضغط على أي مكان في الكرة الأرضية لاختيار موقعك الجديد');
+  toast(lang==='en'?'🎯 Tap anywhere in the external world to choose your new location':'🎯 اضغط على أي مكان في العالم الخارجي لاختيار موقعك الجديد');
 }
 async function onRelocatePick(x,y){
   if(!relocatePicking)return;relocatePicking=false;

@@ -3261,6 +3261,9 @@ const flank=originVec.clone(); /* الدبابات من مدينة المهاج�
 }
 function mountMap(el,pts,px,py,opts){
   opts=opts||{};
+  /* العالم الخارجي الجديد (قارة متصلة) يُقدَّم أولًا؛ الكرة القديمة أسفله
+     تبقى بديلًا تلقائيًا عند أي فشل. لا علاقة لهذا بمدينة اللاعب الداخلية. */
+  if(window.ExternalWorld&&window.ExternalWorld.mountMap){try{if(window.ExternalWorld.mountMap(el,pts,px,py,opts))return true;}catch(e){console.warn('ExternalWorld fallback to globe',e);}}
   try{
     if(!mapView||mapView.el!==el){
       if(mapView){mapView.stop();mapView.renderer.dispose();}
@@ -3332,6 +3335,7 @@ function mountMap(el,pts,px,py,opts){
 }
 /* أثر هجوم على الكرة: قوس حول الكوكب ثم انفجار عند المدينة */
 function mapEffect(kind,targetId,missileType,opts){ /* مشهد الهجوم الأصلي من 3.5.0 حرفيًا على أحدث إصدار؛ opts.defensePct/speedPct من مزايا الإصدار الأحدث */
+  if(window.ExternalWorld&&window.ExternalWorld.mounted&&window.ExternalWorld.mounted()){try{window.ExternalWorld.mapEffect(kind,targetId,missileType,opts);return;}catch(e){console.warn('ExternalWorld mapEffect fallback',e);}}
   if(!mapView||!mapView.cityPos)return;
   const from=(opts?.fromId&&mapView.cityPos[opts.fromId])||mapView.cityPos.me,to=mapView.cityPos[targetId];
   if(!from||!to)return;
@@ -3733,26 +3737,26 @@ const awayRight=from.clone().normalize().multiplyScalar(GLOBE_R+5.4)
    المنفصل نهائيًا، ويختفي الخط عند وصولهما إلى مدينته.
    لا يمسّ مشهد الهجوم المعتمد mapEffect. */
 window.City3D={mountCity,mountMap,mapEffect,solarForHour,solarNow,
-  getActiveEffects:()=>mapView?(mapView.effects||[]).length:0,
-  getCityFires:()=>{const now=Date.now(),out={};
+  getActiveEffects:()=>{try{if(window.ExternalWorld&&window.ExternalWorld.mounted())return window.ExternalWorld.getActiveEffects()||0;}catch(_){} return mapView?(mapView.effects||[]).length:0;},
+  getCityFires:()=>{try{if(window.ExternalWorld&&window.ExternalWorld.mounted())return window.ExternalWorld.getCityFires();}catch(_){} const now=Date.now(),out={};
     for(const [id,until] of Object.entries((mapView&&mapView.cityFireUntil)||{}))
       if(until>now)out[id]=Math.ceil((until-now)/1000);return out;},
-  setPickMode(on){if(mapView)mapView.pickMode=!!on;},
-  highlightPoint(x,y){if(!mapView)return;mapView.tapHighlight={x,y};
+  setPickMode(on){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.setPickMode(on);return;} if(mapView)mapView.pickMode=!!on;},
+  highlightPoint(x,y){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.highlightPoint(x,y);return;} if(!mapView)return;mapView.tapHighlight={x,y};
     if(mapView.tapHighlightGroup&&mapView.globeRoot){mapView.globeRoot.remove(mapView.tapHighlightGroup);disposeGroup(mapView.tapHighlightGroup);mapView.tapHighlightGroup=null;}
     if(mapView.globeRoot)addTapHighlight(mapView,mapView.globeRoot,mapView.anim);},
-  clearHighlight(){if(!mapView)return;mapView.tapHighlight=null;
+  clearHighlight(){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.clearHighlight();return;} if(!mapView)return;mapView.tapHighlight=null;
     if(mapView.tapHighlightGroup&&mapView.globeRoot){mapView.globeRoot.remove(mapView.tapHighlightGroup);disposeGroup(mapView.tapHighlightGroup);}
     mapView.tapHighlightGroup=null;},
-  getTapHighlight:()=>mapView&&mapView.tapHighlight?{...mapView.tapHighlight}:null,
+  getTapHighlight:()=>{try{if(window.ExternalWorld&&window.ExternalWorld.mounted())return window.ExternalWorld.getTapHighlight();}catch(_){} return mapView&&mapView.tapHighlight?{...mapView.tapHighlight}:null;},
   resetCityView(){if(cityView)cityView.orbit.reset();},
   getCityControlState(){if(!cityView)return null;const o=cityView.orbit;
     return {az:o.az,pol:o.pol,tx:o.tx,tz:o.tz,dist:o.dist};},
   setStreetView(on){if(cityView&&cityView.orbit.setStreet)cityView.orbit.setStreet(on);},
-  resetGlobeView(){if(mapView&&mapView.orbit.reset)mapView.orbit.reset();},
-  focusSelf(){if(mapView&&mapView.orbit){mapView.orbit.reset();mapView.orbit.dist=globeFitDist(mapView.el);mapView.orbit.touched=true;}},
+  resetGlobeView(){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.resetGlobeView();return;} if(mapView&&mapView.orbit.reset)mapView.orbit.reset();},
+  focusSelf(){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.focusSelf();return;} if(mapView&&mapView.orbit){mapView.orbit.reset();mapView.orbit.dist=globeFitDist(mapView.el);mapView.orbit.touched=true;}},
   /* تدوير الكرة بسلاسة لموقع بإحداثيات X,Y وإظهاره في المنتصف */
-  focusPoint(x,y){if(!mapView||!mapView.orbit)return;
+  focusPoint(x,y){if(window.ExternalWorld&&window.ExternalWorld.mounted()){window.ExternalWorld.focusPoint(x,y);return;} if(!mapView||!mapView.orbit)return;
     const ll=cityLatLon({position:{x,y}});
     const n=latLonToVec3(ll.lat,ll.lon,1).normalize();
     const o=mapView.orbit;
@@ -3769,7 +3773,7 @@ window.City3D={mountCity,mountMap,mapEffect,solarForHour,solarNow,
       o.dist=distFrom+(distTo-distFrom)*e;
       if(k<1&&mapView&&mapView.orbit===o)requestAnimationFrame(step);};
     requestAnimationFrame(step);},
-  getGlobeState(){if(!mapView)return null;const o=mapView.orbit;
+  getGlobeState(){try{if(window.ExternalWorld&&window.ExternalWorld.mounted())return window.ExternalWorld.getGlobeState();}catch(_){} if(!mapView)return null;const o=mapView.orbit;
     return {az:o.az,pol:o.pol,dist:o.dist};},
   setQuality(q){qualityMode=['auto','high','medium','low'].includes(q)?q:'auto';
     qualityLevel=qualityMode==='auto'?(lowEnd?'medium':'high'):qualityMode;
@@ -3777,7 +3781,7 @@ window.City3D={mountCity,mountMap,mapEffect,solarForHour,solarNow,
       :qualityLevel==='medium'?Math.min(window.devicePixelRatio||1,1.4):1;
     for(const v of[cityView,mapView])if(v){if(v.world){v.applyLevel();continue;}
       v.renderer.setPixelRatio(PR);
-      v.renderer.shadowMap.enabled=qualityLevel!=='low';v.sig='';}},
+      v.renderer.shadowMap.enabled=qualityLevel!=='low';v.sig='';}try{if(window.ExternalWorld&&window.ExternalWorld.setQuality)window.ExternalWorld.setQuality(q);}catch(_){}},
   /* واجهات المدينة الجديدة */
   focusBuilding(type){return !!(cityView&&cityView.world&&cityView.world.focus(type));},
   clearSelection(){if(cityView&&cityView.world&&cityView.world.ready)cityView.world.unselect();},
@@ -3786,9 +3790,10 @@ window.City3D={mountCity,mountMap,mapEffect,solarForHour,solarNow,
   getCityStats(){const w=cityView&&cityView.world;return w?{engine:CityWorld.VER,level:cityView.level,pixelRatio:cityView.pr,ready:w.ready,loaded:!!w.loaded,
     fps:measuredFps,raid:w.raid?{t:w.raid.t,strikes:w.raid.boom.length}:null,selected:w.sel?w.sel.type:null,hits:w.hits.map(h=>h.type),...w.stats}:{engine:'legacy'};},
   getFps:()=>measuredFps,getQuality:()=>({mode:qualityMode,level:qualityLevel,pixelRatio:PR}),
+  getWorldStats:()=>{try{return window.ExternalWorld?window.ExternalWorld.getWorldStats():null;}catch(_){return null;}},
   setAlarm(on){if(cityView)cityView.alarm=!!on;},
   setPreview(mode){previewHour=11; /* نهار ثابت: لا معاينة ليل */
-    if(cityView)cityView.sig='';if(mapView)mapView.sig='';},
+    if(cityView)cityView.sig='';if(mapView)mapView.sig='';try{if(window.ExternalWorld&&window.ExternalWorld.invalidate)window.ExternalWorld.invalidate();}catch(_){}},
   supported:()=>{try{const cv=document.createElement('canvas');
     return !!(window.WebGLRenderingContext&&(cv.getContext('webgl')||cv.getContext('experimental-webgl')));}
     catch(e){return false;}}};

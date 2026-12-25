@@ -1,0 +1,114 @@
+# External World Transformation — Migration Checklist (Stage 2)
+
+The old external world was the rotating globe (`buildGlobe`/`mountMap`/`mapEffect`
+in `city3d.js`, lines 2209+). It is replaced as the primary world map by a
+continuous continent (`world-terrain.js` + `external-world.js`). The globe code
+is **kept intact as an automatic fallback**: `City3D.mountMap` tries
+`ExternalWorld.mountMap` first and falls back to the globe on any failure.
+No server/API change was needed — positions (0..10000), `coords` lat/lon,
+palace levels, attacks and bases are the same data, re-projected.
+
+## Stage 1 — New external world
+
+- `world-terrain.js` (new, pure/deterministic, no THREE/DOM): seeded value-noise
+  fBm + ridged fBm with domain warping; elevation / moisture / temperature fields;
+  continent mask with noise-wobbled coast; two mountain spines, five carved river
+  valleys, five lake basins (incl. a desert oasis lake and a freezing north lake);
+  biome classification (`ocean, frozenSea, beach, desert, rockyDesert, grassland,
+  forest, savanna, tundra, mountain, snow, frozenLake`) driven by elevation,
+  temperature, moisture and latitude — coherent by design (frozen north + high
+  peaks, dry south-west desert belt, wet centre/east, temperate south).
+- `external-world.js` (new): chunked terrain (8×8 chunks over a shared 241×241
+  height grid, global normals → no seams/gaps), smooth biome vertex-colour
+  blending (no hard biome borders), animated sea, river ribbons following the
+  carved valleys, frozen-lake caps, drifting clouds, fog sky.
+- Vegetation/rocks: single `InstancedMesh` sets (pine/broadleaf/palm trunks +
+  canopies, rocks, bushes) placed by biome/slope/cluster fields, excluded from
+  capital footprints. Counts follow quality (`high/medium/low`, `lowEnd` →
+  medium), with FPS-based pixel-ratio degradation (never during attack scenes,
+  same policy as the city renderer).
+- Camera: strategy pan (drag with ground-point tracking + inertia), wheel zoom
+  anchored at the cursor, two-finger pinch zoom/pan, keyboard-free design,
+  fly-to animations, world/target clamping, steep-near → shallow-overview
+  elevation curve. Works with mouse and touch; tap-vs-drag disambiguation
+  preserved (`moved < 9px`, < 650ms).
+
+## Stage 2 — Functionality migration (old globe → continent)
+
+| Old globe feature | New implementation | Status |
+|---|---|---|
+| `mountMap(el, pts, px, py, opts)` | Delegated in `city3d.js` to `ExternalWorld.mountMap`; globe retained as fallback | Verified (integration test) |
+| City markers + labels (name, ⭐ palace, ⚔ power, 🕊 peace) | Canvas sprites per nation + peace flag colour; HTML dots layer untouched (`#worldMap.globe .dot` still hidden) | Verified structure |
+| Tap city → `onSelect(id, x, y)` (recon/spy/message/details/attack popup in `index.html`) | Invisible raycast proxies per capital/base; same callback signature | Verified by simulated taps |
+| Tap own city → `onOwn` | Same callback; default flies closer | Verified |
+| Tap empty → `onEmptyPoint(x, y, tapX, tapY)` (relocate / create base sheet) | Terrain/water raycast → same game coords (0..10000) | Verified (4111,6336 in test) |
+| Pick mode relocate → `onPickPoint(x, y, lat, lon)` | `setPickMode` checks terrain before proxies (old globe order) | Verified (bug found & fixed in test) |
+| `focusPoint(x, y)` (coords button, world-cities list, bases list) | Flat fly-to in world coords (same 0..10000 input) | Verified |
+| `focusSelf()` (locate button) | Fly to own capital | Verified |
+| `resetGlobeView()` | Fly home (own capital, overview distance) | Verified |
+| `getGlobeState()` | `{az, pol, dist, tx, tz}` on the flat rig | Verified |
+| `highlightPoint/clearHighlight/getTapHighlight` (1s pulse at tapped point) | Gold ring + beam on terrain, same 1s fade & state shape | Verified |
+| `mapEffect(kind, targetId, missileType, opts)` | Missiles on a high arc, jets orbiting/bombing, tanks firing from the flank, interceptors vs strong defence, explosion flashes, `attack-launch-sound`/`attack-hit-sound` events, fire registration (`fire:false` ⇒ no flames) | Verified (effect registers, fires recorded) |
+| Inbound attacks marching (dashed line, jets/tanks by real depart→arrive timeline) | Persistent attack layer rebuilt from `inboundAttack` data, wall-clock progress | Implemented, exercised in harness |
+| Returning jets on the same dashed line till real return arrival | Same, timed to `returningAttack` | Implemented |
+| Base creation march (`originPosition → base`) | Same dashed line + jets/tanks while `now < arriveAt` | Implemented |
+| Recent-hit fire/smoke for 60s | Persistent flames + rising smoke while `recentHitAt` < 60s; `getCityFires()` merges effect fires | Implemented |
+| Radar rings around own city (`radar.tier > 0`) | Terrain-following rings at own capital | Implemented |
+| Peace Dove indicator | Flag/banner + label data unchanged; attack buttons still disabled server/UI-side | Preserved (data) |
+| Selected city ring | Gold pulsing ring when `opts.selectedId` matches | Implemented |
+| Quality (`City3D.setQuality`), preview bust (`setPreview`), context-loss recovery, non-white canvas, resize deferral during attacks | Delegated hooks in `city3d.js`; own loop mirrors the same policies | Verified (quality rebuild in harness) |
+| Multiplayer / backend | No API change: `GET /api/cities`, positions, attacks, bases consumed as before; no new server state | Preserved |
+| HTML overlay buttons (locate/coords/bases/world-cities), coord entry, city search list | Untouched in `index.html`; they call the same `City3D.*` APIs | Preserved, verified by string/behaviour tests |
+
+## Stage 3 — External capitals
+
+- Every nation gets a procedural capital at its server position: walls with a
+  south gate, corner towers, ring + avenue roads, plaza/market, parks, and a
+  central palace/landmark, built from merged vertex-colour geometry
+  (1–2 draw calls per capital at near LOD).
+- Biome architecture: green (dome + gold finial, garden parks), desert
+  (stepped ziggurat, dome, minaret, flat/domed roofs), snow (steep white prism
+  roofs, ice-blue spires, warm windows), mountain (fortress keep with
+  crenellations and a watchtower). City colour (`city.color`) is the banner/
+  accent identity; layout is seeded per nation id so neighbours differ.
+- Progression from existing data only (`WT.capitalTier`): palace level bands
+  0–5 (levels <3, <6, <11, <16, <21, 21+) plus +1 for population ≥ 50,000
+  (the server's "populous" threshold) and +1 for war power ≥ 25,000. Higher
+  tiers: larger footprint, taller palace with more landmark elements, more
+  buildings/towers, denser districts, market stalls (tier ≥ 1). Damage
+  (`damagePct ≥ 5`) adds scorch/rubble.
+- LOD: `THREE.LOD` near (full districts/windows/parks) ↔ far silhouette
+  (palace + wall disc + block clump) switching at 92 world units; distant
+  capitals stay recognisable silhouettes.
+- Bases render as palisade camps (tents, watch posts, banner), selectable with
+  the same `'base<id>'` ids the UI already expects.
+
+## Protected internal city
+
+Unchanged: `city-world.js`, `city-scene.js`, `city/**`, and **`mountCity`**
+(internal-city UI/camera/economy untouched). In `city3d.js` the only edits are
+delegation guards inside the *map* section (`mountMap`, `mapEffect`, and the
+map-related `City3D` exports) — `git diff` hunks start at `mountMap` (line
+3261+); the globe implementation below remains as fallback. Baseline hashes
+(pre-change): `city-world.js a28322b9…`, `city-scene.js 25bc4620…` — both files
+are byte-identical after this work.
+
+## Files
+
+- New: `world-terrain.js`, `external-world.js`, `tools/world/test-terrain.mjs`,
+  `tools/world/test-external.mjs`, this doc.
+- Modified: `index.html` (script tags + world texts), `city3d.js` (delegation
+  only), `Dockerfile` (copy new files into `public/`), `sw.js` (precache new
+  files), `smoke.mjs` (updated globe-label expectation + new world checks).
+
+## Tests
+
+- `node tools/world/test-terrain.mjs` — determinism, biome diversity/coherence,
+  rivers/lakes, coordinate round-trips, capital tiers.
+- `node tools/world/test-external.mjs` — loads real THREE + both modules +
+  `city3d.js` with a stub DOM/WebGL renderer; mounts a 6-nation world through
+  `City3D.mountMap`, pumps frames, raycast-taps own/empty/pick targets, runs
+  `mapEffect`, quality rebuild. (No GPU/browser in the dev sandbox, so shader
+  compilation and final visuals were not screenshot-verified there.)
+- `node test/smoke.mjs` (server smoke suite) — includes new external-world
+  serving/delegation checks.

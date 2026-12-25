@@ -10,6 +10,8 @@ const CORE = [
   '/offline.html',
   '/vendor/three.min.js',
   '/city3d.js',
+  '/world-terrain.js',
+  '/external-world.js',
   '/city-world.js',
   '/city-scene.js',
   '/vendor/city-addons.min.js',

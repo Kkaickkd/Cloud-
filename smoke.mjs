@@ -1529,8 +1529,8 @@ try {
      && home6.includes('produceBtn') && !home6.includes('id="weaponsShopList"')
      && home6.includes('Palace cap') && home6.includes('Instant with SAR')
      && home6.includes('Produce in factory'));
-  ok('كرة أرضية دوّارة وخط فخم ومدينة واسعة ومنشآت قابلة للمس',
-     home6.includes('mapModeGlobe') && home6.includes('Earth globe')
+  ok('عالم خارجي متصل وخط فخم ومدينة واسعة ومنشآت قابلة للمس',
+     home6.includes('mapModeGlobe') && home6.includes('External world')
      && home6.includes('Noto Kufi Arabic') && home6.includes('noto-sans-arabic')
      && home6.includes('showFacility') && home6.includes('storageInside')
      && home6.includes('fuelStationInside') && home6.includes('Inside the warehouse')
@@ -2794,6 +2794,37 @@ try {
     ok('إنشاء حساب جديد فعليًا ينجح', r87.status===201&&r87.data.user?.username==='newAccount87');
     const short87=await client()('POST','/api/register',{username:'shortPw87',password:'12345678'});
     ok('كلمة مرور 8 أحرف تُرفض برسالة 10 أحرف', short87.status===400&&short87.data.code==='password_invalid');
+  }
+  /* العالم الخارجي الجديد (قارة متصلة وعواصم أمم): الوحدتان تُقدَّمان،
+     الصفحة تحمّلهما قبل city3d، والتفويض في mountMap/mapEffect فقط مع بقاء
+     الكرة القديمة بديلًا، والمدينة الداخلية (mountCity) لم تُمس. */
+  {
+    const wtRes=await fetch(BASE+'/world-terrain.js');
+    const ewRes=await fetch(BASE+'/external-world.js');
+    const wtText=await wtRes.text(), ewText=await ewRes.text();
+    const homeW=await (await fetch(BASE+'/')).text();
+    const c3dW=await (await fetch(BASE+'/city3d.js')).text();
+    const swW=await (await fetch(BASE+'/sw.js')).text();
+    ok('العالم الخارجي: وحدتا التضاريس والقارة تُقدَّمان وتحمّلهما الصفحة قبل city3d',
+       wtRes.ok&&ewRes.ok
+       &&homeW.includes('/world-terrain.js')&&homeW.includes('/external-world.js')
+       &&homeW.indexOf('/external-world.js')<homeW.indexOf('/city3d.js')
+       &&swW.includes('/external-world.js')&&swW.includes('/world-terrain.js'));
+    ok('العالم الخارجي: تضاريس حتمية ببذرة ومناخات وتصنيف بيومز في world-terrain.js',
+       wtText.includes('createField')&&wtText.includes('classifyBiome')&&wtText.includes('ridgedFbm')
+       &&wtText.includes('gameToWorld')&&wtText.includes('capitalTier')&&wtText.includes('DEFAULT_SEED'));
+    ok('العالم الخارجي: قارة مقطعة وعواصم وكاميرا سحب/تقريب في external-world.js',
+       ewText.includes('buildHeightGrid')&&ewText.includes('buildTerrainAndVegetation')
+       &&ewText.includes('buildCapitals')&&ewText.includes('buildCapitalNear')&&ewText.includes('buildCapitalFar')
+       &&ewText.includes('InstancedMesh')&&ewText.includes('flyTo')&&ewText.includes('handleTap')
+       &&ewText.includes('buildAttackLayer')&&ewText.includes('doMapEffect'));
+    ok('العالم الخارجي: التفويض في mountMap/mapEffect والكرة القديمة بديلًا وmountCity سليمة',
+       c3dW.includes('window.ExternalWorld.mountMap(el,pts,px,py,opts)')
+       &&c3dW.includes('window.ExternalWorld.mounted()')
+       &&c3dW.includes('buildGlobe')&&c3dW.includes('mountCity')&&c3dW.includes('getWorldStats'));
+    ok('العالم الخارجي: واجهة City3D_mapEffect محفوظة (أصوات وعلامات نار)',
+       ewText.includes('attack-launch-sound')&&ewText.includes('attack-hit-sound')
+       &&ewText.includes('cityFireUntil')&&ewText.includes('getCityFires'));
   }
   console.log(`\n✅ نجحت كل الاختبارات (${passed})`);
 } finally { server.kill('SIGTERM'); }
