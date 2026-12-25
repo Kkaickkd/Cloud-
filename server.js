@@ -1014,6 +1014,10 @@ function positionFor(cityId){
   // قمة جبلية ولا في المحيط: المحاولة الأولى هي الاشتقاق الأصلي نفسه، وإن
   // وقعت على جبل/ماء نعيد التجزئة حتى نهبط على أرض صالحة للسكن.
   let h = (cityId * 2654435761) >>> 0;
+  /* العواصم صارت مربعة وضخمة: لا موضع جديد يلتصق بمدينة قائمة (أسوار لا تتداخل) */
+  let others = [];
+  try { others = db.prepare('SELECT map_x,map_y FROM cities WHERE map_x IS NOT NULL AND id<>?').all(cityId); } catch (e) { others = []; }
+  const tooClose = (x, y) => others.some(o => { const dx = x - o.map_x, dy = y - o.map_y; return dx * dx + dy * dy < 240 * 240; });
   for (let attempt = 0; attempt < 1200; attempt++){
     let x, y;
     if (attempt === 0){
@@ -1026,7 +1030,8 @@ function positionFor(cityId){
       const s3 = ((s2 >>> 10) ^ (s2 << 7)) >>> 0;
       y = s3 % WORLD_H;
     }
-    if (attempt === 1199 || isSettleableCell(x, y)) return { x, y };
+    if (attempt === 1199) return { x, y };
+    if (isSettleableCell(x, y) && !tooClose(x, y)) return { x, y };
   }
 }
 function ensurePosition(city){
@@ -6391,6 +6396,8 @@ function relocatePlan(city, body){
     to={x:Math.round(x),y:Math.round(y)};
     const rej = settleRejection(to.x, to.y);
     if (rej) throw settleCityError(rej);
+    const nearCity = db.prepare('SELECT name FROM cities WHERE id<>? AND map_x IS NOT NULL AND ABS(map_x-?)<200 AND ABS(map_y-?)<200 LIMIT 1').get(city.id, to.x, to.y);
+    if (nearCity) throw new HttpError(409, `هذا المكان قريب جدًا من «${nearCity.name}» — اختر مكانًا أبعد`, 'relocate_too_close');
   } else if (mode==='random') {
     const others0=db.prepare('SELECT map_x,map_y FROM cities WHERE id<>? AND map_x IS NOT NULL').all(city.id);
     to=null;

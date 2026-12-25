@@ -514,6 +514,7 @@ function buildHeightGrid(sites){
   var mtn = new Float32Array(verts * verts);
   var lake = new Float32Array(verts * verts);
   var detail = new Float32Array(verts * verts);
+  var grove = new Float32Array(verts * verts);
   var step = WORLD / GRID_N;
   var field = WT.field;
   for (var j = 0; j < verts; j++){
@@ -535,10 +536,10 @@ function buildHeightGrid(sites){
         }
       }
       heights[k] = h; moist[k] = env.moisture; temp[k] = env.temp;
-      mtn[k] = env.mountain; lake[k] = env.lakeInf; detail[k] = env.detail;
+      mtn[k] = env.mountain; lake[k] = env.lakeInf; detail[k] = env.detail; grove[k] = env.grove;
     }
   }
-  return { verts: verts, heights: heights, moist: moist, temp: temp, mtn: mtn, lake: lake, detail: detail, step: step };
+  return { verts: verts, heights: heights, moist: moist, temp: temp, mtn: mtn, lake: lake, detail: detail, grove: grove, step: step };
 }
 function gridAt(grid, arr, gx, gz){
   var verts = grid.verts, step = grid.step;
@@ -559,6 +560,7 @@ function envAt(grid, gx, gz){
     mountain: gridAt(grid, grid.mtn, gx, gz),
     lakeInf: gridAt(grid, grid.lake, gx, gz),
     detail: gridAt(grid, grid.detail, gx, gz),
+    grove: gridAt(grid, grid.grove, gx, gz),
   };
 }
 function slopeAt(grid, gx, gz){
@@ -801,7 +803,7 @@ function buildVegetation(v, sites){
     }
     return false;
   };
-  var attempts = Math.round(q.trees * 3.4);
+  var attempts = Math.round(q.trees * 9); /* grove-only acceptance needs more draws */
   for (var a = 0; a < attempts; a++){
     if (pine.length + broad.length + palm.length >= q.trees) break;
     var gx = (rng() * 2 - 1) * (HALF - 6), gz = (rng() * 2 - 1) * (HALF - 6);
@@ -813,13 +815,15 @@ function buildVegetation(v, sites){
     var slope = slopeAt(grid, gx, gz);
     if (slope > 0.62) continue;
     var cluster = 0.30 + 0.70 * smoothstep(0.32, 0.68, env.detail);
+    var groveD = smoothstep(0.40, 0.55, env.grove || 0); /* woods stand only inside grove regions */
+    var clump = 0.5 + 0.5 * env.detail; /* canopy clumping within the grove */
     var roll = rng(), item = null;
-    var s = 2.4 + rng() * 2.6;
+    var s = 5.2 + rng() * 5.6; /* BIG trees (user): canopies rival the houses */
     if (biome === 'forest'){
-      if (roll > cluster * 0.95) continue;
+      if (roll > groveD * clump * 0.98) continue; /* forest: groves only — clearings stay bare */
       item = rng() < 0.55 ? pine : broad;
     } else if (biome === 'grassland' || biome === 'savanna'){
-      if (roll > cluster * 0.34) continue;
+      if (roll > groveD * clump * 0.5 + 0.035) continue; /* grassland: grove clusters + rare lone trees */
       item = biome === 'savanna' && rng() < 0.25 ? palm : (rng() < 0.3 ? pine : broad);
     } else if (biome === 'snow'){
       if (roll > cluster * 0.24 || env.y > 520) continue;
@@ -854,11 +858,11 @@ function buildVegetation(v, sites){
       (renv.mountain > 0.25 || slopeAt(grid, rx, rz) > 0.38) ? 0.4 : 0.10;
     if (rng() > p) continue;
     if (nearSite(rx, rz)) continue;
-    var rs = 0.8 + rng() * 3.7;
+    var rs = 1.2 + rng() * 5.2;
     rocks.push({ x: rx, y: renv.y + rs * 0.18, z: rz, rot: rng() * 6.28, tilt: rng() * 0.6, tilt2: rng() * 0.6,
       sx: rs * (0.7 + rng() * 0.8), sy: rs * (0.55 + rng() * 0.7), sz: rs * (0.7 + rng() * 0.8) });
   }
-  var bushAttempts = q.bushes * 3;
+  var bushAttempts = q.bushes * 6;
   for (var ba = 0; ba < bushAttempts && bushes.length < q.bushes; ba++){
     var bx = (rng() * 2 - 1) * (HALF - 6), bz = (rng() * 2 - 1) * (HALF - 6);
     var benv = envAt(grid, bx, bz);
@@ -866,8 +870,8 @@ function buildVegetation(v, sites){
     var bbiome = WT.classifyBiome(benv);
     if (bbiome === 'snow' || bbiome === 'ocean' || bbiome === 'frozenLake' || bbiome === 'mountain') continue;
     if (nearSite(bx, bz)) continue;
-    if (rng() > 0.55) continue;
-    var bs = 1.0 + rng() * 1.8;
+    if (rng() > 0.12 + (benv.grove || 0) * 0.5) continue; /* shrubs favour the groves; meadows stay clear */
+    var bs = 1.8 + rng() * 3.2;
     bushes.push({ x: bx, y: benv.y - 0.05, z: bz, rot: rng() * 6.28, sx: bs, sy: bs * 0.7, sz: bs });
   }
   function addPairs(list, trunkGeo, topGeos, colorFn, trunkScale){
@@ -1013,10 +1017,11 @@ function buildCapitalNear(c, site, tier, style, rng){
     lantern(x, 0.55 + h * 0.90, z, 0.13);
   }
   /* plaza disc with a stone border ring, avenues, ring road, fountain */
-  b.cyl(0, 0.06, 0, R * 1.12, 0.12, pal.wall2, true);
-  b.cyl(0, 0.12, 0, R * 1.04, 0.18, pal.plaza, true);
-  b.box(0, 0.23, 0, 1.5, 0.06, R * 2.05, 0, pal.road);
-  b.box(0, 0.23, 0, R * 2.05, 0.06, 1.5, 0, pal.road);
+  var S = R * 0.70; /* SQUARE wall half-side: corners at 0.99R stay on the flat plateau */
+  b.box(0, 0.06, 0, S * 2.36, 0.12, S * 2.36, 0, pal.wall2);
+  b.box(0, 0.12, 0, S * 2.24, 0.18, S * 2.24, 0, pal.plaza);
+  b.box(0, 0.23, 0, 1.5, 0.06, S * 2.12, 0, pal.road);
+  b.box(0, 0.23, 0, S * 2.12, 0.06, 1.5, 0, pal.road);
   var ringSegs = 26;
   for (var ri = 0; ri < ringSegs; ri++){
     var ra = ri / ringSegs * Math.PI * 2;
@@ -1030,55 +1035,72 @@ function buildCapitalNear(c, site, tier, style, rng){
   b.cyl(fountX, 0.62, fountZ, 0.12, 0.4, pal.wall, true);
   b.ball(fountX, 0.90, fountZ, 0.17, 1, GOLD);
   lantern(fountX, 0.90, fountZ, 0.12);
-  /* curtain wall: battered stone base + upper curtain + wall-walk + merlons.
-     Atlas stone blocks (r150 merged texBox batch), exactly like walls in the
-     internal city; a real gap is left only at the south gate. */
+  /* SQUARE curtain wall on all four sides: battered stone base + upper
+     curtain + wall-walk + merlons (atlas stone blocks, the internal city's
+     merged texBox technique). A real gap is left only at the south gate. */
   var wallH = 0.85 + tier * 0.22;
-  var wallSegs = 24;
-  for (var wi = 0; wi < wallSegs; wi++){
-    var wa = wi / wallSegs * Math.PI * 2;
-    var southness = Math.sin(wa); /* +z is south */
-    if (southness > 0.965 && Math.abs(Math.cos(wa)) < 0.18) continue; /* gate */
-    var wx = Math.cos(wa) * R, wz = Math.sin(wa) * R, wrot = -wa + Math.PI / 2;
-    tb.texBox(wx, wallH * 0.28 + 0.12, wz, R * 0.30, wallH * 0.56, 0.66, wrot,
+  function wallSeg(cx2, cz2, rotY2, len2){
+    tb.texBox(cx2, wallH * 0.28 + 0.12, cz2, len2, wallH * 0.56, 0.66, rotY2,
       ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
-    tb.texBox(wx, wallH / 2 + 0.12, wz, R * 0.30, wallH, 0.46, wrot,
+    tb.texBox(cx2, wallH / 2 + 0.12, cz2, len2, wallH, 0.46, rotY2,
       ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
-    b.box(wx, wallH + 0.17, wz, R * 0.30, 0.12, 0.68, wrot, pal.wall2); /* wall-walk */
-    var tanX = -Math.sin(wa), tanZ = Math.cos(wa);
-    for (var mo = -1; mo <= 1; mo += 2){
-      b.box(wx + tanX * mo * R * 0.075, wallH + 0.36, wz + tanZ * mo * R * 0.075,
-        R * 0.11, 0.30, 0.20, wrot, pal.wall2); /* merlon */
-    }
+    b.box(cx2, wallH + 0.17, cz2, len2, 0.12, 0.68, rotY2, pal.wall2); /* wall-walk */
+    var txv = Math.cos(rotY2), tzv = -Math.sin(rotY2);
+    for (var mo = -1; mo <= 1; mo += 2)
+      b.box(cx2 + txv * mo * len2 * 0.26, wallH + 0.36, cz2 + tzv * mo * len2 * 0.26,
+        len2 * 0.34, 0.30, 0.20, rotY2, pal.wall2); /* merlon */
   }
-  /* wall towers: plinth, drum, machicolation ring, conical cap, beacon */
-  var towerCount = 6 + tier;
-  for (var tw = 0; tw < towerCount; tw++){
-    var ta = tw / towerCount * Math.PI * 2 + 0.3;
-    var gateDist = Math.abs(((ta - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    if (gateDist < 0.30) continue; /* keep the gate front clear */
-    var tx2 = Math.cos(ta) * R, tz2 = Math.sin(ta) * R;
-    var th = 1.75 + tier * 0.42;
-    tb.texBox(tx2, 0.40, tz2, 1.1, 0.8, 1.1, -ta + Math.PI / 2,
+  var squareSides = [
+    { rot: 0, cx: 0, cz: S, gate: true },            /* south */
+    { rot: Math.PI / 2, cx: S, cz: 0 },              /* east */
+    { rot: Math.PI, cx: 0, cz: -S },                 /* north */
+    { rot: -Math.PI / 2, cx: -S, cz: 0 },            /* west */
+  ];
+  var segLen = 2 * S / 5;
+  squareSides.forEach(function(side){
+    var stx = Math.cos(side.rot), stz = -Math.sin(side.rot);
+    for (var si3 = 0; si3 < 5; si3++){
+      var off = -S + segLen * (si3 + 0.5);
+      if (side.gate && Math.abs(off) < segLen * 0.75) continue; /* gate gap */
+      wallSeg(side.cx + stx * off, side.cz + stz * off, side.rot, segLen * 1.03);
+    }
+  });
+  /* square-wall towers: corner bastions (big, diamond-set), side mids,
+     and quarter towers on grander cities */
+  function wallTower(x2, z2, big, rot2){
+    var th2 = (1.75 + tier * 0.42) * (big ? 1.3 : 1);
+    tb.texBox(x2, 0.40, z2, big ? 1.35 : 1.05, 0.8, big ? 1.35 : 1.05, rot2 || 0,
       ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
-    b.cyl(tx2, th / 2 + 0.15, tz2, 0.52, th, pal.wall, true);
-    b.cyl(tx2, th + 0.02, tz2, 0.68, 0.26, pal.wall2, true);
-    b.cone(tx2, th + 0.62, tz2, 0.80, 0.95, style === 'snow' ? pal.roof2 : pal.roof, ta);
-    b.ball(tx2, th + 1.16, tz2, 0.11, 1, GOLD);
-    lantern(tx2, th + 1.16, tz2, 0.15);
+    b.cyl(x2, th2 / 2 + 0.15, z2, big ? 0.62 : 0.52, th2, pal.wall, true);
+    b.cyl(x2, th2 + 0.02, z2, big ? 0.80 : 0.68, 0.26, pal.wall2, true); /* machicolation */
+    b.cone(x2, th2 + 0.62, z2, big ? 0.95 : 0.80, 0.95, style === 'snow' ? pal.roof2 : pal.roof, rot2 || 0);
+    b.ball(x2, th2 + 1.16, z2, 0.11, 1, GOLD);
+    lantern(x2, th2 + 1.16, z2, 0.15);
+  }
+  [[-S, -S], [S, -S], [S, S], [-S, S]].forEach(function(cp){ wallTower(cp[0], cp[1], true, Math.PI / 4); });
+  wallTower(0, -S, false, 0);
+  wallTower(S, 0, false, Math.PI / 2);
+  wallTower(-S, 0, false, -Math.PI / 2);
+  if (tier >= 2){
+    [-0.62, 0.62].forEach(function(fq){
+      wallTower(fq * S, S, false, 0); /* south quarters flank the gate */
+      wallTower(fq * S, -S, false, 0);
+      wallTower(S, fq * S, false, Math.PI / 2);
+      wallTower(-S, fq * S, false, Math.PI / 2);
+    });
   }
   /* grand south gate: twin beacon towers, lintel, gold trim, portcullis, steps */
-  b.cyl(-1.8, 1.5, R, 0.64, 2.7, pal.wall, true);
-  b.cyl(1.8, 1.5, R, 0.64, 2.7, pal.wall, true);
-  b.cone(-1.8, 3.35, R, 0.85, 1.0, pal.roof, 0);
-  b.cone(1.8, 3.35, R, 0.85, 1.0, pal.roof, 0);
-  lantern(-1.8, 3.95, R, 0.17); lantern(1.8, 3.95, R, 0.17);
-  tb.texBox(0, 2.62, R, 4.6, 0.72, 0.8, 0, facade, ROOF_CELL.stone, tint, K);
-  b.box(0, 2.20, R + 0.42, 4.6, 0.14, 0.08, 0, GOLD);
-  b.box(0, 1.05, R - 0.28, 1.7, 2.1, 0.14, 0, '#241f1a');
-  b.box(0, 2.62, R + 0.46, 1.9, 0.52, 0.07, 0, accent);
+  b.cyl(-1.8, 1.5, S, 0.64, 2.7, pal.wall, true);
+  b.cyl(1.8, 1.5, S, 0.64, 2.7, pal.wall, true);
+  b.cone(-1.8, 3.35, S, 0.85, 1.0, pal.roof, 0);
+  b.cone(1.8, 3.35, S, 0.85, 1.0, pal.roof, 0);
+  lantern(-1.8, 3.95, S, 0.17); lantern(1.8, 3.95, S, 0.17);
+  tb.texBox(0, 2.62, S, 4.6, 0.72, 0.8, 0, facade, ROOF_CELL.stone, tint, K);
+  b.box(0, 2.20, S + 0.42, 4.6, 0.14, 0.08, 0, GOLD);
+  b.box(0, 1.05, S - 0.28, 1.7, 2.1, 0.14, 0, '#241f1a');
+  b.box(0, 2.62, S + 0.46, 1.9, 0.52, 0.07, 0, accent);
   for (var stp = 0; stp < 3; stp++)
-    b.box(0, 0.10, R + 0.75 + stp * 0.42, 3.4 - stp * 0.5, 0.20, 0.45, 0, pal.plaza);
+    b.box(0, 0.10, S + 0.75 + stp * 0.42, 3.4 - stp * 0.5, 0.20, 0.45, 0, pal.plaza);
   /* palace precinct: three stone terraces with gold edge strips */
   tb.texBox(0, 0.32, 0, bw * 1.62, 0.36, bd * 1.62, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
   tb.texBox(0, 0.66, 0, bw * 1.40, 0.34, bd * 1.40, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
@@ -1153,6 +1175,7 @@ function buildCapitalNear(c, site, tier, style, rng){
       if (street) continue;
       var bx2 = Math.cos(ang) * rings[rg2], bz2 = Math.sin(ang) * rings[rg2];
       if (Math.abs(bx2) < bw * 1.55 && Math.abs(bz2) < bd * 1.05) continue; /* palace precinct */
+      if (Math.abs(bx2) > S - 1.3 || Math.abs(bz2) > S - 1.3) continue; /* inside the square walls */
       var fdx = bx2 - fountX, fdz = bz2 - fountZ;
       if (fdx * fdx + fdz * fdz < 4.8) continue; /* fountain clearing */
       var rot = -ang + Math.PI / 2 + (rng() - 0.5) * 0.14;
@@ -1177,7 +1200,7 @@ function buildCapitalNear(c, site, tier, style, rng){
     var stallZ0 = bd * 1.15 + 1.1;
     for (var mk = 0; mk < 4 + tier; mk++){
       var mz2 = stallZ0 + Math.floor(mk / 2) * 1.55;
-      if (mz2 > R - 1.1) continue;
+      if (mz2 > S - 0.9) continue;
       var mx = (mk % 2 ? -1.85 : 1.85) + (rng() - 0.5) * 0.3;
       var mrot = (rng() - 0.5) * 0.3;
       b.box(mx, 0.5, mz2, 0.9, 0.65, 0.8, mrot, pal.wall2);
@@ -1190,11 +1213,13 @@ function buildCapitalNear(c, site, tier, style, rng){
     var pa = rng() * Math.PI * 2, pr2 = R * (0.5 + rng() * 0.3);
     var px = Math.cos(pa) * pr2, pz = Math.sin(pa) * pr2;
     if (Math.abs(px) < bw * 1.5 && Math.abs(pz) < bd) continue;
+    if (Math.abs(px) > S - 1.4 || Math.abs(pz) > S - 1.4) continue;
     b.cyl(px, 0.24, pz, 0.9 + rng() * 0.5, 0.10, style === 'snow' ? '#9db8a8' : pal.park, true);
     for (var pt = 0; pt < 3; pt++){
       var tx3 = px + (rng() - 0.5) * 1.2, tz3 = pz + (rng() - 0.5) * 1.2;
-      var tsc = 0.45 + rng() * 0.3;
-      b.cyl(tx3, 0.55, tz3, 0.09, 0.7, '#6b4a2f', true);
+      var tsc = 0.85 + rng() * 0.5;
+      var trunkH = 1.45 * tsc;
+      b.cyl(tx3, 0.15 + trunkH / 2, tz3, 0.05 + tsc * 0.06, trunkH, '#6b4a2f', true);
       b.add(GEO.broadTop, tx3, 0.30, tz3, tsc, tsc, tsc, style === 'snow' ? '#5d7d6e' : '#3e7a33');
     }
   }
@@ -1225,25 +1250,31 @@ function buildCapitalFar(c, site, tier, style, rng){
   var accent = c.color || '#b0803a';
   var facade = pickFacade(style, rng);
   var GOLD = '#d9b45c';
-  /* plaza, curtain-wall drum and wall-walk ring */
-  b.cyl(0, 0.09, 0, R * 1.08, 0.18, pal.plaza, true);
-  b.cyl(0, 0.72, 0, R * 1.0, 1.15, pal.wall2, true);
-  b.cyl(0, 1.36, 0, R * 1.04, 0.14, pal.wall, true);
-  /* perimeter towers with conical caps and gold beacons */
-  var towerCount = 6 + tier;
-  for (var tw = 0; tw < towerCount; tw++){
-    var ta = tw / towerCount * Math.PI * 2 + 0.3;
-    var gateDist = Math.abs(((ta - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    if (gateDist < 0.30) continue;
-    var th = 2.0 + tier * 0.4;
-    var tx2 = Math.cos(ta) * R, tz2 = Math.sin(ta) * R;
-    b.cyl(tx2, th / 2 + 0.15, tz2, 0.55, th, pal.wall, true);
-    b.cone(tx2, th + 0.62, tz2, 0.82, 0.95, style === 'snow' ? pal.roof2 : pal.roof, ta);
-    b.ball(tx2, th + 1.16, tz2, 0.12, 1, GOLD);
+  /* square plaza + curtain-wall slabs with a wall-walk strip on top */
+  var S = R * 0.70;
+  b.box(0, 0.06, 0, S * 2.36, 0.12, S * 2.36, 0, pal.wall2);
+  b.box(0, 0.12, 0, S * 2.24, 0.18, S * 2.24, 0, pal.plaza);
+  [[0, S, 0], [S, 0, Math.PI / 2], [0, -S, 0], [-S, 0, Math.PI / 2]].forEach(function(sd2){
+    b.box(sd2[0], 0.72, sd2[1], S * 2.08, 1.15, 0.5, sd2[2], pal.wall2);
+    b.box(sd2[0], 1.36, sd2[1], S * 2.08, 0.14, 0.66, sd2[2], pal.wall);
+  });
+  /* corner bastions + side towers with conical caps and gold beacons */
+  function farTower(tp){
+    var th = (2.0 + tier * 0.4) * (tp[2] ? 1.3 : 1);
+    var tr2 = tp[2] ? Math.PI / 4 : (tp[0] !== 0 ? Math.PI / 2 : 0);
+    b.cyl(tp[0], th / 2 + 0.15, tp[1], tp[2] ? 0.66 : 0.55, th, pal.wall, true);
+    b.cone(tp[0], th + 0.62, tp[1], tp[2] ? 0.98 : 0.82, 0.95, style === 'snow' ? pal.roof2 : pal.roof, tr2);
+    b.ball(tp[0], th + 1.16, tp[1], 0.12, 1, GOLD);
+  }
+  [[-S, -S, 1], [S, -S, 1], [S, S, 1], [-S, S, 1], [0, -S, 0], [S, 0, 0], [-S, 0, 0]].forEach(farTower);
+  if (tier >= 2){
+    [-0.62, 0.62].forEach(function(fq2){
+      [[fq2 * S, S], [fq2 * S, -S], [S, fq2 * S], [-S, fq2 * S]].forEach(function(tp3){ farTower([tp3[0], tp3[1], 0]); });
+    });
   }
   /* south gate block with the city banner */
-  b.box(0, 1.1, R, 2.6, 2.2, 0.6, 0, pal.wall);
-  b.box(0, 2.35, R + 0.34, 2.0, 0.55, 0.08, 0, accent);
+  b.box(0, 1.1, S, 2.6, 2.2, 0.6, 0, pal.wall);
+  b.box(0, 2.35, S + 0.34, 2.0, 0.55, 0.08, 0, accent);
   /* terraced palace with gold cornice and a tall central spire */
   var bw = 2.5 + tier * 0.5, bh = 2.1 + tier * 0.95;
   tb.texBox(0, 0.45, 0, bw * 1.5, 0.5, bw * 1.38, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
@@ -1272,6 +1303,7 @@ function buildCapitalFar(c, site, tier, style, rng){
     var a = rng() * Math.PI * 2, rr3 = R * (0.42 + rng() * 0.46);
     var bx3 = Math.cos(a) * rr3, bz3 = Math.sin(a) * rr3;
     if (Math.abs(bx3) < bw * 1.45 && Math.abs(bz3) < bw * 1.1) continue;
+    if (Math.abs(bx3) > S - 1.1 || Math.abs(bz3) > S - 1.1) continue; /* inside the square walls */
     var h3 = 0.9 + rng() * (1.1 + tier * 0.35);
     var w3 = 1.0 + rng() * 1.2;
     var brot = rng() * 3;
@@ -1333,7 +1365,7 @@ function siteByKey(v, idKey){
 }
 function siteTopOffset(v, idKey, dflt){
   var st3 = siteByKey(v, idKey);
-  return st3 ? clamp(st3.R * 0.55, 4, 48) : (dflt || 6);
+  return st3 ? clamp(st3.R * 0.85, 4, 130) : (dflt || 6);
 }
 function buildCapitals(v, sites, opts){
   if (v.capitalGroup){ v.scene.remove(v.capitalGroup); disposeGroup(v.capitalGroup); }
@@ -1359,7 +1391,7 @@ function buildCapitals(v, sites, opts){
       topY = near.topY;
       var lod2 = new THREE.LOD();
       lod2.addLevel(near.group, 0);
-      lod2.addLevel(far, 260); /* grand capitals: the near detail holds deeper into the zoom */
+      lod2.addLevel(far, 7000); /* FULL near detail at every practical zoom — the far LOD is only for cities across the continent */
       capitalGroup.add(lod2);
     }
     group.add(capitalGroup);
@@ -1372,7 +1404,7 @@ function buildCapitals(v, sites, opts){
     v.cityProxies.push(proxy);
     /* label */
     var label = labelSprite(c, !!c.isBase);
-    label.scale.multiplyScalar(clamp(site.R / 36, 1, 2.1)); /* labels grow with the grander cities */
+    label.scale.multiplyScalar(clamp(site.R / 48, 1, 3.2)); /* labels grow with the grander cities */
     label.position.set(site.gx, gy + topY + 4.6, site.gz);
     group.add(label);
     v._labels.push({ sp: label, w: label.scale.x, h: label.scale.y }); /* scaled live with zoom in the loop */
@@ -2246,8 +2278,8 @@ function doMapEffect(kind, targetId, missileType, opts){
     /* jets sweep in, orbit the target bombing, then head home */
     jets.forEach(function(jj, ji){
       var lt3 = el - 0.5 - ji * 0.4;
-      var orbitR = Math.max(26, targetR * (0.55 + ji * 0.14));
-      var orbitC = to.clone().add(new THREE.Vector3(0, tOff + 10 + ji * 4.5, 0));
+      var orbitR = Math.max(30, targetR * (1.3 + ji * 0.18)); /* outside the square walls */
+      var orbitC = to.clone().add(new THREE.Vector3(0, tOff * 1.6 + 12 + ji * 6, 0)); /* above the minarets */
       var pos = null;
       if (lt3 >= 0 && lt3 < 1.8){
         var u3 = lt3 / 1.8;

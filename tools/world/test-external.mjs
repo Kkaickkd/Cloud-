@@ -132,7 +132,7 @@ const view = global.ExternalWorld._viewForTest();
 ok('شبكة ارتفاعات كاملة بلا فواصل', !!view.grid && view.grid.heights.length === 769 * 769);
 ok('لكل موقع وكيل نقر (proxy) وموضع مدينة', view.cityProxies.length === 6 && view.cityPos.me && view.cityPos[2] && view.cityPos['base9']);
 ok('موضع الذات عند إحداثيات الخادم المحوّلة', Math.abs(view.cityPos.me.x) < 0.01 && Math.abs(view.cityPos.me.z) < 0.01);
-ok('عواصم ضخمة مسوّرة: نصف قطر العاصمة الكبرى تجاوز ٥٠ وحدة', view.citySites[3] && view.citySites[3].R > 50 && view.citySites[2] && view.citySites[2].R > 30);
+ok('عواصم مربعة بضعف الحجم: نصف قطر الكبرى تجاوز ١٠٠ وحدة', view.citySites[3] && view.citySites[3].R > 100 && view.citySites[2] && view.citySites[2].R > 60);
 let triCount = 0, nanVerts = 0;
 view.terrainMeshes.forEach(m => {
   const p = m.geometry.attributes.position.array;

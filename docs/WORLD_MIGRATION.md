@@ -62,6 +62,14 @@ palace levels, attacks and bases are the same data, re-projected.
   consumed). Ground actions (relocate/base menu, advanced pick) now require
   a 600ms long press with a shrinking ground ring; quick taps only select
   cities.
+- Square double capitals + organised woods (v3.6.93): cities doubled again
+  (radius ×10.8) with SQUARE curtain walls — corner bastions, side and
+  quarter towers, wall-walk and merlons — in both LODs, districts clipped to
+  the square; the near LOD now renders at every practical zoom (far switches
+  at 7000) so full detail reads from afar. New placements and advanced
+  relocations keep capitals from overlapping. Trees are far larger and stand
+  in organised grove regions (new `grove` field) with clear meadows between
+  groves — no more uniform random scatter.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

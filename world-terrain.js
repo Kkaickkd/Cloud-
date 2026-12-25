@@ -175,6 +175,9 @@ function createField(seed){
     /* Temperature: warm at the equator band, cold toward the north pole
        (the south stays temperate longer) and with altitude; gentle
        large-scale variation. */
+    /* Grove field: where the woods stand. Low-frequency patches — inside a
+       grove the forest is dense, outside it the land stays clear meadow. */
+    var grove = fbm(wx * 0.0011 + 310, wz * 0.0011 + 310, 3, seed + 777);
     var tempF = fbm(wx * 0.006, wz * 0.006 + 140, 3, seed + 37);
     var latCool = nz < 0 ? -nz * 1.06 : nz * 0.50;
     var temp = clamp01(1.09 - latCool - clamp01(Math.max(0, e - SEA_E) / 6.5) * 0.38 + (tempF - 0.5) * 0.20);
@@ -196,7 +199,7 @@ function createField(seed){
     return {
       gx: gx, gz: gz, nx: nx, nz: nz, e: e, y: (e - SEA_E) * HEIGHT_SCALE,
       landMask: landMask, mountain: mountain, moisture: moisture, temp: temp,
-      riverDist: riverDist, riverWet: riverWet, lakeInf: lakeInf, lakeDistN: lakeDistN,
+      riverDist: riverDist, riverWet: riverWet, lakeInf: lakeInf, lakeDistN: lakeDistN, grove: grove,
       base: base, detail: detail,
     };
   }
@@ -253,7 +256,7 @@ function capitalTier(c){
   if ((c.warPowerApprox || 0) >= 25000) tier++;
   return clamp(tier, 0, 5);
 }
-function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 5.4; } /* x5.4: grand walled capitals that read as cities on the 9600 continent */
+function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 10.8; } /* x10.8: DOUBLE the grand square-walled capitals (user-confirmed) */
 
 var api = {
   GAME_W: GAME_W, GAME_H: GAME_H, WORLD_UNITS: WORLD_UNITS, HALF: HALF,
