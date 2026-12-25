@@ -6717,7 +6717,7 @@ function serveStatic(req,res,pathname){
   const headers = { 'Content-Type': entry.type, 'ETag': entry.etag, 'Vary':'Accept-Encoding',
     /* sw.js والـmanifest والـHTML والأيقونات: بلا تخزين طويل حتى تصل التحديثات فورًا */
     'Cache-Control': (ext==='.html' || ext==='.js' || base==='sw.js' || ext==='.webmanifest' || ext==='.png')
-      ? 'no-cache' : 'public, max-age=604800' };
+      ? 'no-store' : 'public, max-age=604800' };
   if (base === 'sw.js') headers['Service-Worker-Allowed'] = '/';
   /* محوّل KTX2 (Basis/WASM) يحتاج التجميع الديناميكي: يُسمح به داخل عامل المدينة
      المعزول وحده، وتبقى سياسة الصفحة نفسها صارمة كما هي */
@@ -6739,10 +6739,10 @@ const server = http.createServer(async (req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://localhost');
-    if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout'].includes(url.pathname)){
+    if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout','/api/city','/api/events'].includes(url.pathname)){
       const h=req.headers;
       const cnames=String(h.cookie||'').split(';').map(s=>s.split('=')[0].trim()).filter(Boolean).join(',');
-      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
+      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'ua='+String(h['user-agent']||'').slice(0,45),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
       res.on('finish',()=>console.log('[authdebug] ->',req.method,url.pathname,res.statusCode));
     }
     if(req.method==='POST'&&req.headers.origin){
