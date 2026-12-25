@@ -38,7 +38,7 @@ h2{font-size:20px;font-weight:800;margin:16px 0 9px} h3{font-size:17px;font-weig
 input,select,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid #33506e;background:#0f1c2b;color:var(--txt);font-size:16px;margin:5px 0}
 button{border:0;border-radius:13px;padding:13px 16px;font-size:16px;font-weight:700;background:linear-gradient(180deg,#2e86c1,#1f6396);color:#fff;cursor:pointer;min-height:48px;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.18)}
 button:active{transform:scale(.97)} button.primary{background:linear-gradient(180deg,#f39c3c,#d96f12)} button.danger{background:var(--bad)}
-/* 3.6.87 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
+/* 3.6.88 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
 button.registerBtn{background:linear-gradient(180deg,#1e9e6a,#147a4f);border:2px solid #ffd97a;font-size:17px;font-weight:900;min-height:56px;box-shadow:0 8px 20px rgba(20,122,79,.45),inset 0 1px 0 rgba(255,255,255,.25)}
 button#loginBtn{min-height:56px;font-size:17px;font-weight:900}
 button.ok{background:var(--ok)} button.ghost{background:linear-gradient(180deg,#27435f,#1c3049)} button:disabled{opacity:.45}
@@ -875,32 +875,34 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 </div>
 
 <section id="authView">
-  <div class="card">
-    <div style="text-align:center"><img src="/icons/icon-512-v3662.png" alt="البقاء للأقوى — حرب المدن.. معركة لا تنتهي" width="220" height="220"
-      style="width:min(220px,72vw);height:auto;border-radius:26px;box-shadow:0 18px 40px rgba(0,0,0,.55);border:2px solid #d9a441"></div>
-    <h2 data-i18n="welcome" style="text-align:center">أهلًا بك أيها القائد 🎖️</h2>
-    <p class="mut" data-i18n="welcomeText"></p>
-    <div class="row" style="align-items:center;margin:6px 0">
+  <div class="card" style="border:2px solid #d9a441;max-width:540px;margin:14px auto 24px">
+    <div style="text-align:center">
+      <img src="/icons/icon-512-v3662.png" alt="البقاء للأقوى" width="140" height="140" style="width:min(140px,48vw);height:auto;border-radius:24px;box-shadow:0 14px 34px rgba(0,0,0,.55);border:2px solid #d9a441">
+      <h1 style="margin:10px 0 2px;font-size:30px;line-height:1.2">🏙️ البقاء للأقوى</h1>
+      <p class="mut" style="margin:0">حرب المدن.. معركة لا تنتهي ⚔️<br>Survival of the Strongest — City Wars</p>
+    </div>
+    <div class="row" style="align-items:center;margin:10px 0 4px">
       <span class="mut" style="flex:1">🌐 اللغة / Language</span>
       <div class="langSwitch" role="group" aria-label="Language / اللغة">
         <button id="langAr" onclick="setLang('ar')">عربي</button>
         <button id="langEn" onclick="setLang('en')">EN</button>
       </div>
     </div>
-    <input id="username" data-i18n-ph="username" autocomplete="username">
-    <input id="password" type="password" data-i18n-ph="password" autocomplete="current-password">
-    <input id="totpCode" inputmode="numeric" maxlength="6"
-      placeholder="رمز تطبيق المصادقة إن فعّلته / Authenticator code if enabled">
-    <input id="contactCode" inputmode="numeric" maxlength="6" style="display:none"
-      placeholder="📧 رمز التحقق المرسل إلى إيميلك/جوالك">
+    <label class="mut" for="username" style="display:block;margin-top:8px">👤 اسم المستخدم / Username</label>
+    <input id="username" data-i18n-ph="username" autocomplete="username" style="min-height:52px;font-size:17px" onkeydown="if(event.key==='Enter')auth('login')">
+    <label class="mut" for="password" style="display:block;margin-top:4px">🔑 كلمة المرور / Password</label>
+    <input id="password" type="password" data-i18n-ph="password" autocomplete="current-password" style="min-height:52px;font-size:17px" onkeydown="if(event.key==='Enter')auth('login')">
+    <input id="totpCode" inputmode="numeric" maxlength="6" placeholder="رمز تطبيق المصادقة إن فعّلته / Authenticator code if enabled">
+    <input id="contactCode" inputmode="numeric" maxlength="6" style="display:none" placeholder="📧 رمز التحقق المرسل إلى إيميلك/جوالك">
+    <p id="authMsg" role="alert" style="display:none;background:rgba(180,40,40,.16);border:1px solid #c0392b;color:#ffb3ab;border-radius:10px;padding:9px 12px;margin:8px 0"></p>
     <p class="mut" id="savedSessionNote" style="display:none"></p>
     <label class="rememberRow"><input type="checkbox" id="rememberMe" checked onchange="toggleRemember(this.checked)">
       <span>💾 <b id="rememberLabel">حفظ بيانات الدخول</b><br>
       <span class="mut" id="rememberNote">يحفظ اسم المستخدم وجلستك على هذا الجهاز، ولا تدخل اللعبة إلا عند الضغط على «دخول». كلمة المرور لا تُحفظ أبدًا.</span></span></label>
-    <div class="row"><button class="primary" id="loginBtn" onclick="auth('login')" data-i18n="login">🔑 دخول</button>
-    <button class="registerBtn" id="registerBtn" onclick="auth('register')" data-i18n="register" aria-label="إنشاء حساب جديد">🆕 إنشاء حساب جديد</button></div>
-    <button class="ghost" id="loginContactBtn" style="width:100%;margin-top:8px"
-      onclick="toggleLoginContact()">📩 التواصل مع المالك والدعم / Contact the owner & support</button>
+    <button class="primary" id="loginBtn" onclick="auth('login')" data-i18n="login" style="width:100%;min-height:56px;font-size:18px;margin-top:8px">🔑 دخول</button>
+    <button class="registerBtn" id="registerBtn" onclick="auth('register')" data-i18n="register" aria-label="إنشاء حساب جديد" style="width:100%;margin-top:8px">🆕 إنشاء حساب جديد</button>
+    <p class="mut" style="text-align:center;margin:8px 0 0">جديد هنا؟ اكتب اسم مستخدم وكلمة مرور (10 أحرف فأكثر) ثم اضغط «إنشاء حساب جديد» — بعدها سمِّ مدينتك واختر لونها وادخل اللعبة.<br>New here? Enter a username and a password (10+ characters), press “Create new account” — then name your city, pick its color, and enter.</p>
+    <button class="ghost" id="loginContactBtn" style="width:100%;margin-top:8px" onclick="toggleLoginContact()">📩 التواصل مع المالك والدعم / Contact the owner &amp; support</button>
     <div id="loginContactCard" style="display:none;margin-top:8px">
       <p class="mut">أرسل للمالك دون تسجيل دخول — تصله رسالتك داخل اللعبة. الاسم ووسيلة الرد اختيارية (إيميل/جوال/اسم حسابك) حتى يستطيع الرد عليك.</p>
       <input id="lcName" maxlength="60" placeholder="اسمك أو اسم حسابك (اختياري) / Your name or account (optional)">
@@ -1373,9 +1375,9 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 <script src="/vendor/city-addons.min.js?v=4.0.0"></script>
 <script src="/city-world.js?v=4.0.0"></script>
 <script src="/city-scene.js?v=4.0.0"></script>
-<script src="/world-terrain.js?v=3.6.87"></script>
-<script src="/external-world.js?v=3.6.87"></script>
-<script src="/city3d.js?v=3.6.87"></script>
+<script src="/world-terrain.js?v=3.6.88"></script>
+<script src="/external-world.js?v=3.6.88"></script>
+<script src="/city3d.js?v=3.6.88"></script>
 <script>
 /* ================= i18n ================= */
 const I18N = {
@@ -1879,7 +1881,7 @@ const RESOURCE_META={iron:{ar:'حديد',en:'Iron',icon:'⛏️'},oil:{ar:'نف�
    بالذكاء الاصطناعي بدل الكرتونية (صور واقعية لكل وحدة من الوحدات الأربع والعشرين) */
 function unitArtSvg(a){
   const u=String(a.unit||'').replace(/[^a-z0-9_]/g,'');
-  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.87" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
+  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.88" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
 }
 const recipeText=r=>Object.entries(r||{}).map(([k,v])=>
   `${RESOURCE_META[k]?.icon||''} ${lang==='en'?RESOURCE_META[k]?.en:RESOURCE_META[k]?.ar} ${fmt(v)}`).join(' • ')||'—';
@@ -1998,116 +2000,73 @@ function clearSavedPasswordStars(){const pw=$('password');if(!pw||pw.dataset.sav
 function passwordIsSavedMask(){const pw=$('password');
   return !!pw&&!savedPasswordEdited&&pw.dataset.savedMask==='1'&&pw.value===SAVED_PW_STARS;}
 async function auth(kind){
-  const btn=$('loginBtn'); if(btn)btn.disabled=true;
+  /* صفحة الدخول الجديدة (3.6.88): تدفق مباشر وواضح —
+     تسجيل/دخول بالتوكن ثم إلى شاشة تسمية المدينة أو اللعبة فورًا،
+     مع رسالة خطأ ظاهرة دائمًا في #authMsg بدل صمت أو دوران. */
+  const btn=kind==='register'?$('registerBtn'):$('loginBtn'); if(btn)btn.disabled=true;
+  const msgEl=$('authMsg');
+  const setMsg=m=>{if(msgEl){msgEl.style.display=m?'block':'none';msgEl.textContent=m||'';}};
+  setMsg('');
   try{
-    let d;
+    const username=$('username').value.trim();
     const codes={totp:$('totpCode')?.value||'',contactCode:$('contactCode')?.value||''};
+    let d;
     if(kind==='register'){
-      /* 3.6.87 ببلاغ وليد: نجوم الدخول المحفوظ علامة لحسابه الحالي فقط،
-         وكانت تُرسل فارغة عند ضغط «إنشاء حساب جديد» فيُرفض الإنشاء.
-         الآن نوضح ونطلب كلمة مرور جديدة بدل إرسال طلب فاشل صامت. */
-      const uname=$('username').value.trim(), note=$('savedSessionNote');
-      const showRegNote=msg=>{if(note){note.style.display='block';note.textContent=msg;}toast(msg);};
-      if(!/^[\p{L}\p{N}_.-]{3,24}$/u.test(uname)){
-        showRegNote(lang==='en'
-          ?'🆕 To create a new account: enter a new username (3-24 letters/numbers, no spaces), then a new password of at least 10 characters, then press “Create new account”.'
-          :'🆕 لإنشاء حساب جديد: اكتب اسم مستخدم جديدًا (3-24 حرفًا/رقمًا دون مسافات)، ثم كلمة مرور جديدة 10 أحرف على الأقل، ثم اضغط «إنشاء حساب جديد».');
-        $('username')?.focus();return;
+      if(!/^[\p{L}\p{N}_.-]{3,24}$/u.test(username)){
+        setMsg(lang==='en'?'Enter a username of 3–24 letters/numbers, no spaces.':'اكتب اسم مستخدم من 3–24 حرفًا/رقمًا دون مسافات.');
+        $('username').focus();return;
       }
-      if(passwordIsSavedMask()||!$('password').value||$('password').value.length<10){
+      const rp=$('password').value;
+      if(passwordIsSavedMask()||!rp||rp.length<10){
         clearSavedPasswordStars();savedPasswordEdited=true;
-        showRegNote(lang==='en'
-          ?'🆕 The stars are your saved login, not a new password. Type a new password of at least 10 characters for the new account, then press “Create new account” again.'
-          :'🆕 النجوم هي دخولك المحفوظ وليست كلمة مرور جديدة. اكتب كلمة مرور جديدة 10 أحرف على الأقل للحساب الجديد، ثم اضغط «إنشاء حساب جديد» مرة أخرى.');
-        $('password')?.focus();return;
+        setMsg(lang==='en'?'🆕 The stars are your saved login, not a new password. Type a new password of at least 10 characters for the new account, then press “Create new account” again.':'🆕 النجوم هي دخولك المحفوظ وليست كلمة مرور جديدة. اكتب كلمة مرور جديدة 10 أحرف على الأقل للحساب الجديد، ثم اضغط «إنشاء حساب جديد» مرة أخرى.');
+        $('password').focus();return;
       }
-    }
-    if(kind==='login'&&savedPasswordEdited
-        &&(!$('password').value||$('password').value===SAVED_PW_STARS)){
-      clearSavedPasswordStars();savedPasswordEdited=true;
-      const note=$('savedSessionNote');
-      if(note){note.style.display='block';
-        note.textContent=lang==='en'
-          ?'🔒 Saved login cancelled — enter your correct username and password to log in.'
-          :'🔒 أُلغي الدخول المحفوظ — اكتب اسم المستخدم صحيحًا وكلمة المرور صحيحة للدخول.';}
-      toast(lang==='en'?'Enter your correct username and password':'اكتب اسم المستخدم وكلمة المرور صحيحين');
-      $('password')?.focus();
-      return;
-    }
-    if(kind==='login'&&passwordIsSavedMask()&&savedUsernameForMask
-        &&$('username').value.trim()!==savedUsernameForMask){
-      /* تعديل/حذف اسم المستخدم يلغي الدخول المحفوظ: لابد من كتابته صحيحًا
-         وكلمة المرور صحيحة لتأمين الحساب. */
-      savedPasswordEdited=true;clearSavedPasswordStars();
-    }
-    if(kind==='login'&&!$('password').value){
-      /* خانة فارغة (حُذفت النجوم أو غُيّرت): لا دخول بالجلسة المحفوظة أبدًا،
-         تُطلب كلمة المرور الصحيحة ولا تُحتسب محاولة فاشلة. */
-      const note=$('savedSessionNote');
-      if(note){note.style.display='block';
-        note.textContent=lang==='en'
-          ?(savedPasswordEdited?'🔒 Saved login cancelled — enter your correct username and password to log in.'
-            :'🔒 Enter your correct password to log in.')
-          :(savedPasswordEdited?'🔒 أُلغي الدخول المحفوظ — اكتب اسم المستخدم صحيحًا وكلمة المرور صحيحة للدخول.'
-            :'🔒 أدخل كلمة المرور الصحيحة للدخول.');}
-      toast(lang==='en'?'Enter your correct username and password':'اكتب اسم المستخدم وكلمة المرور صحيحين');
-      $('password')?.focus();
-      return;
-    }
-    if(kind==='login'&&passwordIsSavedMask()
-        &&($('rememberMe')?.checked||savedSessionUser)){
-      /* بيانات محفوظة: ضغط «دخول» وحده يدخل بالجلسة المحفوظة دون كلمة مرور.
-         لا نشترط اكتمال فحص الحالة عند الفتح: إن تأخر استيقاظ الخادم أو ضغط
-         اللاعب بسرعة، نجرّب الاستئناف مباشرة بمهلة طويلة بدل طلب كلمة المرور. */
+      d=await api('/api/register',{method:'POST',body:{username,password:rp,...codes,lang,remember:!!$('rememberMe')?.checked}});
+    }else if(kind==='login'&&passwordIsSavedMask()&&_getTok()){
+      /* دخول محفوظ على الجهاز: ضغط «دخول» بالتوكن وحده دون كلمة مرور */
       try{
-        d=await api('/api/session/resume',{method:'POST',timeoutMs:90000,
-          body:{username:$('username').value.trim(),...codes}});
+        d=await api('/api/session/resume',{method:'POST',timeoutMs:90000,body:{username,...codes}});
       }catch(e){
-        if(e.code==='login_required'){
-          savedSessionUser='';_clearTok();
-          const note=$('savedSessionNote');
-          if(note){note.style.display='block';
-            note.textContent=lang==='en'
-              ?'No saved session on this device yet — enter your password once with “Remember my login” checked, then next time just press “Login”.'
-              :'لا جلسة محفوظة على هذا الجهاز بعد — أدخل كلمة المرور مرة واحدة مع وضع صح على «حفظ بيانات الدخول»، وبعدها اضغط «دخول» فقط.';}
-          clearSavedPasswordStars();
-          $('password')?.focus();
-          return;
-        }
-        throw e;
+        if(e.code!=='login_required')throw e;
+        _clearTok();savedSessionUser='';clearSavedPasswordStars();savedPasswordEdited=true;
+        setMsg(lang==='en'?'🔒 Saved login cancelled — enter your correct username and password to log in.':'🔒 أُلغي الدخول المحفوظ — اكتب اسم المستخدم صحيحًا وكلمة المرور صحيحة للدخول.');
+        $('password').focus();return;
       }
-      if(d.user?.username)$('username').value=d.user.username;
     }else{
-      d=await api('/api/'+kind,{method:'POST',body:{username:$('username').value,password:passwordIsSavedMask()?'':$('password').value,...codes,lang,remember:!!$('rememberMe')?.checked}});
+      const pw=$('password').value;
+      if(passwordIsSavedMask()||!pw){
+        clearSavedPasswordStars();savedPasswordEdited=true;
+        setMsg(lang==='en'?'Enter your password to log in.':'اكتب كلمة المرور للدخول.');
+        $('password').focus();return;
+      }
+      d=await api('/api/login',{method:'POST',body:{username,password:pw,...codes,lang,remember:!!$('rememberMe')?.checked}});
     }
     me=d.user;
     if(d.mustChangePassword||d.user?.mustChangePassword){
-      /* كلمة مؤقتة: لا دخول للعبة قبل تغييرها */
       enteredGame=false;
-      const card=$('changePasswordCard'); if(card){card.style.display='block';
-        $('cpCurrent').value=$('password').value||''; card.scrollIntoView({behavior:'smooth'});}
+      const card=$('changePasswordCard'); if(card){card.style.display='block';$('cpCurrent').value=$('password').value||'';card.scrollIntoView({behavior:'smooth'});}
+      setMsg(lang==='en'?'Change your temporary password first.':'غيّر كلمتك المؤقتة أولًا.');
       toast(lang==='en'?'Change your temporary password first':'غيّر كلمتك المؤقتة أولًا');
       return;
     }
     enteredGame=true;clearExitGrace();navReset();
-    try{history.replaceState({cw:'login'},'');
-      history.pushState({cw:'game'},'');}catch(e){}
-    /* 3.6.48: لا تسمية مدينة من شاشة الدخول؛ عند أول دخول بلا مدينة تظهر رسالة التسمية داخل اللعبة فقط */
-    if($('rememberMe')?.checked){localStorage.setItem('cw_username',$('username').value.trim());
-      localStorage.setItem('cw_remember','1');}
-    else{localStorage.removeItem('cw_username');localStorage.removeItem('cw_remember');}
-    await refreshMe(); connectEvents();
+    try{history.replaceState({cw:'login'},'');history.pushState({cw:'game'},'');}catch(e){}
+    try{
+      if($('rememberMe')?.checked){localStorage.setItem('cw_username',username);localStorage.setItem('cw_remember','1');}
+      else{localStorage.removeItem('cw_username');localStorage.removeItem('cw_remember');localStorage.removeItem('cw_token');}
+    }catch(e){}
+    await refreshMe();connectEvents();
     if(kind==='register')showRegisterDone();
-  }catch(e){
-    if(e.code==='contact_code_required'){
-      const cc=$('contactCode'); if(cc){cc.style.display='block';cc.value='';cc.focus();}
+    else if($('createView')&&$('createView').style.display==='block'){
+      window.scrollTo({top:0});
+      setTimeout(()=>$('cityName')?.focus(),200);
     }
+  }catch(e){
+    if(e.code==='contact_code_required'){const cc=$('contactCode');if(cc){cc.style.display='block';cc.value='';cc.focus();}}
     if(e.code==='totp_required')$('totpCode')?.focus();
-    if(kind==='register'){const note=$('savedSessionNote');
-      if(note){note.style.display='block';
-        note.textContent=(lang==='en'?'🆕 Could not create the account: ':'🆕 لم يُنشأ الحساب: ')+e.message;}}
-    toast(e.message);
-  }finally{ if(btn)btn.disabled=false; }
+    setMsg(e.message);toast(e.message);
+  }finally{if(btn)btn.disabled=false;}
 }
 /* بعد إنشاء حساب جديد: إشعار «تم إنشاء الحساب» بزر واحد يودي مباشرة
    لشاشة تسمية المدينة واختيار اللون (createView)، وبعد تأسيسها يدخل اللعبة */
@@ -6502,7 +6461,7 @@ window.addEventListener('attack-clean-scene',e=>{
   document.body.classList.toggle('attack-clean',!!(e.detail&&e.detail.on));
 });
 </script>
-<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.87</div><script>
+<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.88</div><script>
 /* استجابة فورية للمس: حلقة ضوئية واهتزاز خفيف (لا تغير منطق الأزرار) */
 addEventListener('pointerdown',function(e){
   var b=e.target.closest&&e.target.closest('button');

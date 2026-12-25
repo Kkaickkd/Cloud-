@@ -6742,7 +6742,7 @@ const server = http.createServer(async (req,res)=>{
     if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout'].includes(url.pathname)){
       const h=req.headers;
       const cnames=String(h.cookie||'').split(';').map(s=>s.split('=')[0].trim()).filter(Boolean).join(',');
-      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
+      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
       res.on('finish',()=>console.log('[authdebug] ->',req.method,url.pathname,res.statusCode));
     }
     if(req.method==='POST'&&req.headers.origin){
