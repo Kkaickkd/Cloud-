@@ -82,8 +82,8 @@ var CLUSTERS = [
 var RIVERS = []; /* no rivers (user-confirmed): inland water is lakes only; the sea is outside the continent */
 var LAKES = [
   { x: 4608,  z: 2688,   r: 1872, d: 0.95 },  /* central green lake */
-  { x: -2016,  z: -7296, r: 1440, d: 0.82 },  /* northern (freezes) lake */
-  { x: -7296, z: 8256,  r: 1224, d: 1.30 },  /* desert oasis lake (deep: sits on high ground) */
+  { x: -2016,  z: -7296, r: 1440, d: 2.20 },  /* northern (freezes) lake — deepened: x4 peaks raised its basin floor */
+  { x: -7296, z: 8256,  r: 1224, d: 3.40 },  /* desert oasis lake (deep: sits on high ground, raised again by the x4 foothills) */
   { x: 8544,  z: -4224, r: 1584, d: 0.78 },  /* eastern lake */
   { x: 3600,  z: 8400,  r: 1512, d: 0.74 },  /* southern lake */
 ]; /* deepened for the raised interior floor so basins still hold water */
@@ -127,7 +127,7 @@ function createField(seed){
       if (mv > mountain) mountain = mv;
     }
     mountain = clamp01(mountain);
-    var e = -0.40 + landMask * (1.10 + (base - 0.48) * 0.52 + hills + (detail - 0.5) * 0.10 + mountain * 8.0); /* raised floor: interior never dips to sea — water inside is lakes only; mountain term x5 for ~1000-unit peaks */
+    var e = -0.40 + landMask * (1.10 + (base - 0.48) * 0.52 + hills + (detail - 0.5) * 0.10 + mountain * 32.0); /* raised floor: interior never dips to sea — water inside is lakes only; mountain term x20 (x4 again, user) for ~4000-unit peaks */
     e -= (1 - landMask) * 0.22;
     /* Inland lake basins */
     var lakeInf = 0, lakeDistN = Infinity;
@@ -190,11 +190,11 @@ function classifyBiome(env){
     return 'ocean';
   }
   if (env.temp < 0.30) return 'snow';
-  if (y > 520 || env.mountain > 0.52) return env.temp < 0.34 ? 'snow' : 'mountain';
+  if (y > 2080 || env.mountain > 0.52) return env.temp < 0.34 ? 'snow' : 'mountain'; /* snowline x4 with the peaks */
   if (env.mountain > 0.34) return 'mountain';
   if (y < 1.7 && env.temp > 0.38) return 'beach';
   if (env.temp > 0.50 && env.moisture < 0.30){
-    return env.mountain > 0.16 || y > 230 ? 'rockyDesert' : 'desert';
+    return env.mountain > 0.16 || y > 920 ? 'rockyDesert' : 'desert';
   }
   if (env.temp < 0.44 && env.moisture < 0.52) return 'tundra';
   if (env.moisture >= 0.52) return 'forest';
@@ -231,7 +231,7 @@ function capitalTier(c){
   if ((c.warPowerApprox || 0) >= 25000) tier++;
   return clamp(tier, 0, 5);
 }
-function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 32.4; } /* x32.4: capitals scale with the x3 continent (double the x5.4 grand cities) */
+function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 64.8; } /* x64.8: capitals doubled again (user) on the x3 continent */
 
 var api = {
   GAME_W: GAME_W, GAME_H: GAME_H, WORLD_UNITS: WORLD_UNITS, HALF: HALF,

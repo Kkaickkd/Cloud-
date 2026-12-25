@@ -124,7 +124,7 @@ const stats = global.City3D.getWorldStats();
 console.log('   stats:', stats);
 ok('إحصاءات العالم: ٦ مواقع (مدن+قاعدة)', stats && stats.cities === 6);
 ok('تضاريس مقسمة ٦٤ قطعة', stats && stats.chunks === 64);
-ok('أشجار منظمة أقل عددًا (هدف الجودة العالية 13000)', stats && stats.trees > 4000 && stats.trees <= 13000);
+ok('أشجار منظمة بثلث العدد القديم تقريبًا (هدف الجودة العالية 4300)', stats && stats.trees > 2500 && stats.trees <= 4300);
 ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
 ok('صخور وشجيرات مثبّتة', stats && stats.rocks > 100 && stats.bushes > 100);
 
@@ -144,6 +144,12 @@ ok(`مثلثات التضاريس بلا NaN (${Math.round(triCount)} مثلث)`
 let borderWall = null;
 view.terrainGroup.traverse(o => { if (o.name === 'borderWall') borderWall = o; });
 ok('سور حدودي ضخم حول الخريطة كلها', !!borderWall && borderWall.geometry.attributes.position.count > 5000);
+let decorMesh = null;
+view.terrainGroup.traverse(o => { if (o.name === 'decorations') decorMesh = o; });
+ok('زخارف بصرية (مناجم/كهوف/آبار/أكواخ) مثبّتة', !!decorMesh && decorMesh.geometry.attributes.position.count > 2000);
+ok('ملصقات الاسم والقوة: مدينتك دائمًا + المدينة المختارة فقط', view._labels.length === 2);
+const dn = global.ExternalWorld.dayNightAt;
+ok('دورة ليل/نهار: ليل قصير كامل في منتصفه ونهار صافٍ في أول الدورة', dn(230).night > 0.9 && dn(60).night < 0.05 && dn(199).dusk > 0.8 && dn(280).night < 0.05);
 /* capital geometry: merged batches built (near LOD objects exist) */
 let lodNear = 0, meshCount = 0, capitalVerts = 0;
 view.capitalGroup.traverse(o => { if (o.isLOD) lodNear++; if (o.isMesh && o.geometry && o.geometry.attributes.position){ meshCount++; capitalVerts += o.geometry.attributes.position.count; } });
@@ -166,6 +172,7 @@ const homeStill = global.City3D.getGlobeState();
 ok('الكاميرا ثابتة تمامًا بعد الاستقرار (بلا أي اهتزاز)', Math.abs(homeStill.tx - home.tx) < 0.05 && Math.abs(homeStill.tz - home.tz) < 0.05);
 /* camera datum: panning over a mountain must never lift the camera —
    only the player's zoom/flight may re-ground its aim height */
+pump(46); /* let the flight-end re-grounding ease settle completely */
 const dyHome = view.rig.dy, camYHome = view.camera.position.y;
 view.rig.tx = view.rig.gx = -8640; view.rig.tz = view.rig.gz = -3840; /* NW massif (ground ~540) */
 pump(6);

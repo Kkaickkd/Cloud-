@@ -97,6 +97,29 @@ palace levels, attacks and bases are the same data, re-projected.
   keep, a slate spire crown, warm lit windows, flower-bed courtyards,
   autumn-tinted park trees and a 2× facade atlas — in both LODs; the square
   walls and all prior contracts are unchanged.
+- Peaks x4, cities x2, day/night, decorations, phantom pulse removed
+  (v3.6.96): mountain term x20 over the original (peaks ~3900 units; snowline
+  and treeline quadrupled with them, lake basins deepened where the higher
+  foothills lifted them). Camera tremble near mountains fixed at the root:
+  the shadow target no longer samples slope height every frame (it rides at
+  y=0 under a long frustum), and the aim-height datum re-grounds only on
+  discrete zoom/fly/pinch events against a frozen, low-passed target — pure
+  panning never moves it. Capitals doubled again (radius x64.8 → 363..735).
+  A 300s day/night cycle runs sunset -> SHORT night (~45s, bright moon keeps
+  cities/peaks/walls readable) -> sunrise -> the familiar daylight; every
+  capital and camp carries shared-material night lights that ramp up after
+  dark. Trees cut to a third (4300/2800/1400) keeping the organised layout;
+  desert palms now grow in oasis groves at desert lakes instead of a lone
+  uniform scatter. Decorative-only set dressing (no people, no function):
+  mines at the massifs, cave mouths in steep faces, wells on lake shores,
+  lumberjack huts in the groves, fishermen's huts with jetties/boats on lake
+  shores and the sea coast, and exactly FIVE great boulders each with its
+  stonecutter's shed. The yellow pulsing circle that appeared with no reason
+  (a permanent HTML ring on the 2D dot layer, visible over the 3D globe) is
+  removed everywhere — it now exists only at the long-press ground options.
+  Name + power labels restored with the old rule: your own city always shows
+  them; other cities only while selected; always floating above the city,
+  never written on the model.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

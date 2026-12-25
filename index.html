@@ -38,7 +38,7 @@ h2{font-size:20px;font-weight:800;margin:16px 0 9px} h3{font-size:17px;font-weig
 input,select,textarea{width:100%;padding:13px;border-radius:12px;border:1px solid #33506e;background:#0f1c2b;color:var(--txt);font-size:16px;margin:5px 0}
 button{border:0;border-radius:13px;padding:13px 16px;font-size:16px;font-weight:700;background:linear-gradient(180deg,#2e86c1,#1f6396);color:#fff;cursor:pointer;min-height:48px;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.18)}
 button:active{transform:scale(.97)} button.primary{background:linear-gradient(180deg,#f39c3c,#d96f12)} button.danger{background:var(--bad)}
-/* 3.6.95 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
+/* 3.6.96 بطلب وليد: أيقونة/زر واضح لإنشاء حساب جديد بجانب تسجيل الدخول */
 button.registerBtn{background:linear-gradient(180deg,#1e9e6a,#147a4f);border:2px solid #ffd97a;font-size:17px;font-weight:900;min-height:56px;box-shadow:0 8px 20px rgba(20,122,79,.45),inset 0 1px 0 rgba(255,255,255,.25)}
 button#loginBtn{min-height:56px;font-size:17px;font-weight:900}
 button.ok{background:var(--ok)} button.ghost{background:linear-gradient(180deg,#27435f,#1c3049)} button:disabled{opacity:.45}
@@ -162,6 +162,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 5px;b
 .unitStats{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .unitStats span{background:#0f1c2b;border:1px solid #2a435f;border-radius:9px;padding:3px 8px;font-size:12px}
 #worldMap.globe .dot{display:none}
+#worldMap.three-d .pulse,#worldMap.globe .pulse{display:none} /* 3D map: no HTML pulse ring ever */
 #worldDots{position:absolute;inset:0;z-index:3;pointer-events:none} /* طبقة نقاط منفصلة: تحديثها لا يمسّ لوحة الكرة */
 #worldDots .dot{pointer-events:auto}
 .mapModeRow{display:flex;gap:8px;margin:8px 0}.mapModeRow button{flex:1}.mapModeRow button.on{background:linear-gradient(180deg,#f39c3c,#d96f12);color:#fff}
@@ -1375,9 +1376,9 @@ nav.tabs button.on{background:linear-gradient(180deg,rgba(255,205,90,.24),transp
 <script src="/vendor/city-addons.min.js?v=4.0.0"></script>
 <script src="/city-world.js?v=4.0.0"></script>
 <script src="/city-scene.js?v=4.0.0"></script>
-<script src="/world-terrain.js?v=3.6.95"></script>
-<script src="/external-world.js?v=3.6.95"></script>
-<script src="/city3d.js?v=3.6.95"></script>
+<script src="/world-terrain.js?v=3.6.96"></script>
+<script src="/external-world.js?v=3.6.96"></script>
+<script src="/city3d.js?v=3.6.96"></script>
 <script>
 /* ================= i18n ================= */
 const I18N = {
@@ -1881,7 +1882,7 @@ const RESOURCE_META={iron:{ar:'حديد',en:'Iron',icon:'⛏️'},oil:{ar:'نف�
    بالذكاء الاصطناعي بدل الكرتونية (صور واقعية لكل وحدة من الوحدات الأربع والعشرين) */
 function unitArtSvg(a){
   const u=String(a.unit||'').replace(/[^a-z0-9_]/g,'');
-  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.95" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
+  return `<img class="unitArtSvg unitArtImg" src="/unit-art/${u}.webp?v=3.6.96" alt="${esc(nameOf(a))}" loading="lazy" decoding="async">`;
 }
 const recipeText=r=>Object.entries(r||{}).map(([k,v])=>
   `${RESOURCE_META[k]?.icon||''} ${lang==='en'?RESOURCE_META[k]?.en:RESOURCE_META[k]?.ar} ${fmt(v)}`).join(' • ')||'—';
@@ -2003,7 +2004,7 @@ function clearSavedPasswordStars(){const pw=$('password');if(!pw||pw.dataset.sav
 function passwordIsSavedMask(){const pw=$('password');
   return !!pw&&!savedPasswordEdited&&pw.dataset.savedMask==='1'&&pw.value===SAVED_PW_STARS;}
 async function auth(kind){
-  /* صفحة الدخول الجديدة (3.6.95): تدفق مباشر وواضح —
+  /* صفحة الدخول الجديدة (3.6.96): تدفق مباشر وواضح —
      تسجيل/دخول بالتوكن ثم إلى شاشة تسمية المدينة أو اللعبة فورًا،
      مع رسالة خطأ ظاهرة دائمًا في #authMsg بدل صمت أو دوران. */
   const btn=kind==='register'?$('registerBtn'):$('loginBtn'); if(btn)btn.disabled=true;
@@ -3254,8 +3255,7 @@ function goToCoords(){
   }
   document.getElementById('coordsPanel')?.remove();
   if(window.City3D&&City3D.focusPoint)City3D.focusPoint(x,y); /* تدوير الكرة للموقع المدخل */
-  highlightTapPoint(x,y);
-  setTimeout(()=>highlightTapPoint(x,y),750); /* إضاءة ثانية عند الوصول ليُرى الموقع */
+  /* بطلب وليد: لا دائرة نابضة — الطيران وحده يدلّ المكان */
   toast(t('coordsShown')+' — '+fmtLatLon({position:{x,y}}));
 }
 /* 3.6.68 برأي وليد: أيقونة صغيرة تحت الإحداثيات، عند الضغط عليها تبين
@@ -3282,8 +3282,7 @@ function goToBase(id){
   const b=myBases.find(x=>x.id===Number(id));if(!b)return;
   closeAttackSetup();
   if(window.City3D&&City3D.focusPoint)City3D.focusPoint(b.position.x,b.position.y); /* تدور الكرة إلى القاعدة */
-  highlightTapPoint(b.position.x,b.position.y);
-  setTimeout(()=>highlightTapPoint(b.position.x,b.position.y),750);
+  /* بطلب وليد: لا دائرة نابضة هنا أيضًا — الطيران يكفي */
   toast(`🏕️ ${b.name} 📍 ${b.position.x},${b.position.y}`);
 }
 function openWorldCities(){
@@ -3689,8 +3688,7 @@ async function loadCitiesInner(reset=true,forceFire=false){
       ${mapCities.map(c=>`<path d="M${px(selfPt)} ${py(selfPt)} Q${(px(selfPt)+px(c))/2} ${Math.min(py(selfPt),py(c))-6} ${px(c)} ${py(c)}"
         stroke="rgba(246,220,160,.42)" stroke-width="1.6" stroke-dasharray="4 3" fill="none" vector-effect="non-scaling-stroke"/>`).join('')}
     </svg>`;
-    const dotsHtml=`<div class="pulse" style="left:${px(selfPt)}%;top:${py(selfPt)}%"></div>`
-      +pts.filter(c=>!(c.isOwner&&!c.me)).map(c=>`<div class="dot ${c.me?'me':''}" style="left:${px(c)}%;top:${py(c)}%"
+    const dotsHtml=pts.filter /* user: the permanent yellow pulse at your own city is GONE — it showed with no reason at all */(c=>!(c.isOwner&&!c.me)).map(c=>`<div class="dot ${c.me?'me':''}" style="left:${px(c)}%;top:${py(c)}%"
         ${c.me?'':`onclick="selectMapCity(${c.id},event.clientX,event.clientY)"`}>
         ${c.underPeace?'<span class="peaceBadge">🕊️</span>':''}
         ${(c.recentHitAt&&Date.now()-c.recentHitAt<60e3)?'<span class="fireBadge">🔥</span>':''}
@@ -6464,7 +6462,7 @@ window.addEventListener('attack-clean-scene',e=>{
   document.body.classList.toggle('attack-clean',!!(e.detail&&e.detail.on));
 });
 </script>
-<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.95</div><script>
+<div id="verBadge" style="position:fixed;bottom:74px;inset-inline-start:8px;z-index:9999;background:rgba(6,16,32,.85);color:#ffd97a;border:1px solid #ffd97a;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;pointer-events:none">إصدار 3.6.96</div><script>
 /* استجابة فورية للمس: حلقة ضوئية واهتزاز خفيف (لا تغير منطق الأزرار) */
 addEventListener('pointerdown',function(e){
   var b=e.target.closest&&e.target.closest('button');

@@ -127,6 +127,8 @@ var MAT = {
   tank: sharedMat(new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.85, metalness: 0.15 })),
   tankDark: sharedMat(new THREE.MeshStandardMaterial({ color: 0x2c3520, roughness: 0.85, metalness: 0.15 })),
   gold: sharedMat(new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.95 })),
+  cityLights: sharedMat(new THREE.PointsMaterial({ color: 0xffc46b, size: 42, sizeAttenuation: true,
+    transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })), /* shared by every capital; ramped up after dark */
 };
 function disposeGroup(root){
   if (!root) return;
@@ -494,9 +496,9 @@ GeoBatch.prototype.ball = function(x, y, z, r, sy, color){
 var view = null;
 var pendingQuality = null;
 var QUALITY = {
-  high:   { trees: 13000, rocks: 6000, bushes: 9000, pr: 1.75 },
-  medium: { trees: 8500, rocks: 3600, bushes: 5500, pr: 1.4 },
-  low:    { trees: 4200, rocks: 1800, bushes: 2600, pr: 1 },
+  high:   { trees: 4300, rocks: 6000, bushes: 9000, pr: 1.75 }, /* trees cut to a third (user) */
+  medium: { trees: 2800, rocks: 3600, bushes: 5500, pr: 1.4 },
+  low:    { trees: 1400, rocks: 1800, bushes: 2600, pr: 1 },
 }; /* organised, spaced woods (user request: the old 34k scatter was too much):
      mountain-ring forests + spaced groves, kept off the GPU budget by
      cell-chunked instancing + frustum culling */
@@ -587,21 +589,21 @@ function terrainColor(env, slope, outHex){
   if (desertAmt > 0.01){
     _c1.set('#dfc084'); _c2.set('#c7a15e');
     var dune = _c1.lerp(_c2, env.detail);
-    if (env.mountain > 0.16 || env.y > 230) dune.lerp(_c1.set('#a88f66'), 0.45); /* rocky desert */
+    if (env.mountain > 0.16 || env.y > 920) dune.lerp(_c1.set('#a88f66'), 0.45); /* rocky desert (altitude gate x4 with the peaks) */
     _cover.lerp(dune, desertAmt);
   }
   /* tundra: cold and dry only */
   var tundraAmt = smoothstep(0.42, 0.30, env.temp) * smoothstep(0.52, 0.38, env.moisture);
   if (tundraAmt > 0.01) _cover.lerp(_c1.set('#8a7f63'), tundraAmt * 0.7);
   /* rock: massif cores and genuinely steep faces */
-  var rockAmt = Math.max(smoothstep(0.30, 0.55, env.mountain), smoothstep(0.28, 0.60, slope) * 0.85);
+  var rockAmt = Math.max(smoothstep(0.30, 0.55, env.mountain), smoothstep(1.1, 2.4, slope) * 0.85); /* slope band x4: faces are 4x steeper now */
   rockAmt *= 1 - smoothstep(0.28, 0.18, env.temp) * 0.5;
   if (rockAmt > 0.01){
     _c1.set('#8b8a84'); _c2.set('#6d6a63');
     _cover.lerp(_c1.lerp(_c2, env.detail), clamp01(rockAmt));
   }
   /* snow: frozen air or high peaks ONLY (tight band, no green-country bleed) */
-  var snowAmt = Math.max(smoothstep(0.26, 0.18, env.temp), smoothstep(560, 780, env.y)); /* snow: frozen air (north) or extreme caps only */
+  var snowAmt = Math.max(smoothstep(0.26, 0.18, env.temp), smoothstep(2240, 3120, env.y)); /* snow: frozen air (north) or extreme caps only (band x4 with the peaks) */
   if (env.y < 1.2) snowAmt *= smoothstep(0.30, 0.24, env.temp);
   if (snowAmt > 0.01) _cover.lerp(_c1.set('#eef4f8'), clamp01(snowAmt));
   /* beach: a strict warm shoreline strip — never sand on inland hills */
@@ -710,6 +712,7 @@ function buildTerrainAndVegetation(v, sites){
     }
   });
   buildBorderWall(v, grid, group);
+  buildDecorations(v, grid, group);
   v.scene.add(group);
   v.terrainGroup = group;
   buildVegetation(v, sites);
@@ -817,6 +820,180 @@ function buildBorderWall(v, grid, group){
   mesh.name = 'borderWall';
   group.add(mesh);
 }
+
+/* Decorations (user): purely visual set-dressing — mines, caves, wells,
+   lumberjack huts by the groves, fishermen's huts on lake shores and the
+   sea coast, quarry sheds by the stone, and exactly FIVE great boulders
+   each with its stonecutter's shed. Buildings only: nobody lives in them. */
+function buildDecorations(v, grid, group){
+  var b = new GeoBatch();
+  var rng = mulberry(424242);
+  var sites = v.sites || [];
+  function gy(x, z){ return heightAt(grid, x, z); }
+  function nearCity(x, z, m){
+    for (var i = 0; i < sites.length; i++){
+      var dx = x - sites[i].gx, dz = z - sites[i].gz, rr = sites[i].R + m;
+      if (dx * dx + dz * dz < rr * rr) return true;
+    }
+    return false;
+  }
+  function rotOff(ox, oz, rot){ var c = Math.cos(rot), sn = Math.sin(rot); return [ox * c + oz * sn, -ox * sn + oz * c]; }
+  function hut(x, z, rot, w, d, h, wallCol, roofCol){
+    var y0 = gy(x, z);
+    b.box(x, y0 + h / 2, z, w, h, d, rot, wallCol);
+    b.prism(x, y0 + h + h * 0.24, z, w * 1.22, h * 0.52, d * 1.22, roofCol, rot);
+    var fx = Math.sin(rot), fz = Math.cos(rot);
+    b.box(x + fx * (d / 2 + 1), y0 + h * 0.32, z + fz * (d / 2 + 1), w * 0.22, h * 0.62, 3, rot, '#2b241c');
+  }
+  function quarryShed(x, z, rot){
+    var y0 = gy(x, z);
+    [[-26, -18], [26, -18], [-26, 18], [26, 18]].forEach(function(o){
+      var p = rotOff(o[0], o[1], rot);
+      b.box(x + p[0], y0 + 17, z + p[1], 7, 34, 7, rot, '#6b5136');
+    });
+    b.box(x, y0 + 36, z, 66, 6, 48, rot, '#5d4c36');
+    b.box(x + rotOff(18, 8, rot)[0], y0 + 9, z + rotOff(18, 8, rot)[1], 26, 18, 22, rot, '#9aa0a6');
+    b.box(x + rotOff(-16, -8, rot)[0], y0 + 7, z + rotOff(-16, -8, rot)[1], 20, 14, 18, rot + 0.3, '#8f959c');
+    b.cone(x + rotOff(34, -14, rot)[0], y0 + 8, z + rotOff(34, -14, rot)[1], 17, 16, '#7d838a', rng() * 3);
+  }
+  var done, guard, x, z, ang, cl2, rad;
+  /* mines by the massifs: stone hut + timbered black mouth facing the mountain */
+  done = 0; guard = 0;
+  while (done < 44 && guard++ < 1200){
+    cl2 = WT.CLUSTERS[Math.floor(rng() * WT.CLUSTERS.length)];
+    ang = rng() * Math.PI * 2; rad = cl2.core * (1.12 + rng() * 0.75);
+    x = cl2.x + Math.cos(ang) * rad; z = cl2.z + Math.sin(ang) * rad;
+    if (Math.abs(x) > HALF - 350 || Math.abs(z) > HALF - 350) continue;
+    var my = gy(x, z);
+    if (my < 2 || my > 2080 || nearCity(x, z, 130)) continue;
+    if (slopeAt(grid, x, z) > 2.4) continue;
+    var rotIn = -Math.PI / 2 - ang; /* entrance faces the mountain */
+    hut(x, z, rotIn, 54, 42, 36, '#8a7f6d', '#5d4c36');
+    var fx = Math.sin(rotIn), fz = Math.cos(rotIn), px = fz, pz = -fx;
+    b.box(x + fx * 25, my + 16, z + fz * 25, 30, 32, 8, rotIn, '#0d0f12');
+    b.box(x + fx * 28, my + 34, z + fz * 28, 38, 7, 6, rotIn, '#6b5136');
+    b.box(x + fx * 28 + px * 18, my + 15, z + fz * 28 + pz * 18, 7, 30, 7, rotIn, '#6b5136');
+    b.box(x + fx * 28 - px * 18, my + 15, z + fz * 28 - pz * 18, 7, 30, 7, rotIn, '#6b5136');
+    b.cone(x + px * 34, my + 10, z + pz * 34, 20, 20, '#7d838a', rng() * 3);
+    done++;
+  }
+  /* caves: dark mouths cut into the steep faces */
+  done = 0; guard = 0;
+  while (done < 30 && guard++ < 1200){
+    cl2 = WT.CLUSTERS[Math.floor(rng() * WT.CLUSTERS.length)];
+    ang = rng() * Math.PI * 2; rad = cl2.core * (0.7 + rng() * 0.6);
+    x = cl2.x + Math.cos(ang) * rad; z = cl2.z + Math.sin(ang) * rad;
+    if (Math.abs(x) > HALF - 350 || Math.abs(z) > HALF - 350) continue;
+    var cy2 = gy(x, z);
+    if (cy2 < 40 || nearCity(x, z, 130)) continue;
+    var cenv = envAt(grid, x, z);
+    if (cenv.mountain < 0.18 && slopeAt(grid, x, z) < 0.9) continue;
+    var rotO = Math.PI / 2 - ang; /* mouth faces outward */
+    b.box(x, cy2 + 22, z, 52, 64, 18, rotO, '#0b0d10');
+    b.box(x, cy2 + 56, z, 66, 10, 20, rotO, '#6f757c');
+    var ops = Math.cos(rotO), osz = -Math.sin(rotO);
+    b.add(GEO.dode, x + ops * 30, cy2 + 14, z + osz * 30, 46, 38, 40, '#7d838a', [rng() * 0.5, rng() * 3, 0]);
+    b.add(GEO.dode, x - ops * 30, cy2 + 12, z - osz * 30, 40, 34, 36, '#8f959c', [0, rng() * 3, rng() * 0.5]);
+    done++;
+  }
+  /* wells by every lake shore (oasis wells included) */
+  done = 0; guard = 0;
+  while (done < 56 && guard++ < 1400){
+    var L = WT.LAKES[Math.floor(rng() * WT.LAKES.length)];
+    ang = rng() * Math.PI * 2; rad = L.r * (1.08 + rng() * 0.4);
+    x = L.x + Math.cos(ang) * rad; z = L.z + Math.sin(ang) * rad;
+    if (Math.abs(x) > HALF - 350 || Math.abs(z) > HALF - 350) continue;
+    var wy = gy(x, z);
+    if (wy < 0.5 || wy > 2080 || nearCity(x, z, 130)) continue;
+    var wrot = rng() * Math.PI;
+    b.cyl(x, wy + 10, z, 15, 20, '#9aa0a6', true);
+    b.cyl(x, wy + 19, z, 11, 3, '#1d2b36', true);
+    [[-14, 0], [14, 0]].forEach(function(o){
+      var p = rotOff(o[0], o[1], wrot);
+      b.box(x + p[0], wy + 15, z + p[1], 5, 30, 5, wrot, '#6b5136');
+    });
+    b.prism(x, wy + 34, z, 42, 16, 32, '#6b5136', wrot);
+    done++;
+  }
+  /* lumberjack huts deep in the groves (user: a woodcutter's hut by the trees) */
+  done = 0; guard = 0;
+  while (done < 48 && guard++ < 2400){
+    x = (rng() * 2 - 1) * (HALF - 400); z = (rng() * 2 - 1) * (HALF - 400);
+    var lenv = envAt(grid, x, z);
+    if (lenv.y < 1.3 || lenv.y > 2080) continue;
+    if (WT.classifyBiome(lenv) !== 'forest' || (lenv.grove || 0) < 0.48) continue;
+    if (nearCity(x, z, 130) || slopeAt(grid, x, z) > 2.4) continue;
+    var lrot = rng() * Math.PI * 2;
+    hut(x, z, lrot, 46, 38, 34, '#8a6a45', '#5d4c36');
+    for (var lg2 = 0; lg2 < 3; lg2++) /* log pile */
+      b.add(GEO.cyl, x + Math.sin(lrot) * 34, lenv.y + 8 + lg2 * 12, z + Math.cos(lrot) * 34, 12, 34, 12, '#a08458', [Math.PI / 2, 0, lrot]);
+    b.cyl(x + Math.sin(lrot) * 30 - 16, lenv.y + 7, z + Math.cos(lrot) * 30, 11, 14, '#8a6a45', true); /* stump */
+    done++;
+  }
+  /* fishermen: huts + jetties + boats on lake shores and the sea coast */
+  function fisherman(x, z, aDir){ /* aDir: angle toward the water */
+    var y0 = gy(x, z), rot = Math.PI / 2 - aDir;
+    hut(x, z, rot, 42, 34, 32, '#a08b6a', '#6b5a44');
+    var dx = Math.cos(aDir), dz = Math.sin(aDir);
+    b.box(x + dx * 36, 2.4, z + dz * 36, 16, 4, 74, rot, '#7d6244'); /* jetty */
+    b.box(x + dx * 82, 2.2, z + dz * 82, 22, 11, 56, rot, '#8a6a45'); /* boat hull */
+    b.prism(x + dx * 82, 9, z + dz * 82, 16, 12, 42, '#6b5136', rot);
+  }
+  done = 0; guard = 0;
+  while (done < 22 && guard++ < 900){
+    var L2 = WT.LAKES[Math.floor(rng() * WT.LAKES.length)];
+    ang = rng() * Math.PI * 2; rad = L2.r * (1.05 + rng() * 0.3);
+    x = L2.x + Math.cos(ang) * rad; z = L2.z + Math.sin(ang) * rad;
+    if (Math.abs(x) > HALF - 350 || Math.abs(z) > HALF - 350) continue;
+    if (gy(x, z) < 0.8 || gy(x, z) > 2080 || nearCity(x, z, 130)) continue;
+    fisherman(x, z, Math.atan2(L2.z - z, L2.x - x));
+    done++;
+  }
+  done = 0; guard = 0;
+  while (done < 18 && guard++ < 300){
+    var side = Math.floor(rng() * 4), tt = (rng() * 2 - 1) * (HALF - 500);
+    var sx = side === 0 ? tt : side === 1 ? HALF - 500 : side === 2 ? tt : -(HALF - 500);
+    var sz = side === 0 ? -(HALF - 500) : side === 1 ? tt : side === 2 ? HALF - 500 : tt;
+    var dl = Math.hypot(sx, sz) || 1, ux = -sx / dl, uz = -sz / dl, foundP = null;
+    for (var stp2 = 0; stp2 < 60; stp2++){
+      var px2 = sx + ux * stp2 * 70, pz2 = sz + uz * stp2 * 70, py2 = gy(px2, pz2);
+      if (py2 > 1.2 && py2 < 60){ foundP = [px2, pz2]; break; }
+    }
+    if (!foundP || nearCity(foundP[0], foundP[1], 130)) continue;
+    fisherman(foundP[0], foundP[1], Math.atan2(-uz, -ux));
+    done++;
+  }
+  /* quarry sheds by the stone fields */
+  done = 0; guard = 0;
+  while (done < 22 && guard++ < 1200){
+    cl2 = WT.CLUSTERS[Math.floor(rng() * WT.CLUSTERS.length)];
+    ang = rng() * Math.PI * 2; rad = cl2.core * (1.25 + rng() * 0.9);
+    x = cl2.x + Math.cos(ang) * rad; z = cl2.z + Math.sin(ang) * rad;
+    if (Math.abs(x) > HALF - 350 || Math.abs(z) > HALF - 350) continue;
+    if (gy(x, z) < 2 || gy(x, z) > 2080 || nearCity(x, z, 130)) continue;
+    if (slopeAt(grid, x, z) > 2.0) continue;
+    quarryShed(x, z, rng() * Math.PI);
+    done++;
+  }
+  /* exactly FIVE great boulders, each with its stonecutter's shed (user) */
+  [0, 3, 5, 7, 9].forEach(function(ci, idx){
+    var cl3 = WT.CLUSTERS[ci];
+    var a3 = idx * 1.93 + 0.7;
+    var bx3 = clamp(cl3.x + Math.cos(a3) * cl3.core * 1.5, -(HALF - 600), HALF - 600);
+    var bz3 = clamp(cl3.z + Math.sin(a3) * cl3.core * 1.5, -(HALF - 600), HALF - 600); /* clamped inside: ALWAYS exactly five stone sites (user) */
+    var by3 = gy(bx3, bz3);
+    b.add(GEO.dode, bx3, by3 + 52, bz3, 155, 115, 140, '#8f959c', [rng() * 0.5, rng() * 3, rng() * 0.5]);
+    b.add(GEO.dode, bx3 + 110, by3 + 18, bz3 + 60, 62, 46, 56, '#7d838a', [0, rng() * 3, 0]);
+    var so = rotOff(170, 40, a3), so2 = rotOff(-190, -60, a3);
+    if (!nearCity(bx3 + so[0], bz3 + so[1], 130)) quarryShed(bx3 + so[0], bz3 + so[1], rng() * Math.PI);
+    else if (!nearCity(bx3 + so2[0], bz3 + so2[1], 130)) quarryShed(bx3 + so2[0], bz3 + so2[1], rng() * Math.PI); /* every stone keeps its shed */
+    b.box(bx3 + rotOff(-60, 90, a3)[0], by3 + 14, bz3 + rotOff(-60, 90, a3)[1], 44, 28, 34, a3, '#a7adb4');
+    b.box(bx3 + rotOff(-10, 110, a3)[0], by3 + 10, bz3 + rotOff(-10, 110, a3)[1], 34, 20, 28, a3 + 0.4, '#9aa0a6');
+  });
+  var mesh = b.build(MAT.vc);
+  mesh.name = 'decorations';
+  group.add(mesh);
+}
 function buildVegetation(v, sites){
   if (v.vegGroup){ v.scene.remove(v.vegGroup); disposeGroup(v.vegGroup); v.vegGroup = null; }
   var grid = v.grid; if (!grid) return;
@@ -858,24 +1035,40 @@ function buildVegetation(v, sites){
   /* 1) Mountain-ring forests (user layout): conifers circling every massif
      in a ring just outside its core — the woods hug the mountains. */
   WT.CLUSTERS.forEach(function(cl){
-    var tries = Math.round(1200 * (cl.core / 1800)) + 250;
+    var tries = Math.round(420 * (cl.core / 1800)) + 90; /* ring share of the reduced woods */
     for (var t2 = 0; t2 < tries && treeCount() < q.trees; t2++){
       var ang = rng() * Math.PI * 2;
       var rad = cl.core * (1.08 + rng() * 0.85);
       var gx = cl.x + Math.cos(ang) * rad, gz = cl.z + Math.sin(ang) * rad;
       if (Math.abs(gx) > HALF - 30 || Math.abs(gz) > HALF - 30) continue;
       var env = envAt(grid, gx, gz);
-      if (env.y < 1.3 || env.y > 520) continue;
+      if (env.y < 1.3 || env.y > 2080) continue; /* treeline x4 with the peaks */
       if (env.lakeInf > 0.12 && rng() < 0.94) continue; /* lakes stay almost bare */
       var biome = WT.classifyBiome(env);
       if (skipBiome(biome)) continue;
       if (nearSite(gx, gz)) continue;
-      if (slopeAt(grid, gx, gz) > 0.62) continue;
+      if (slopeAt(grid, gx, gz) > 2.4) continue; /* slope gate x4: gradients quadrupled */
       var s = 13 + rng() * 10;
       if (biome === 'snow') pushTree(frost, gx, env.y, gz, s * 0.9, 75);
       else if (biome === 'desert' || biome === 'rockyDesert'){ if (rng() < 0.5) pushTree(palm, gx, env.y, gz, s * 0.85, 95); }
       else if (rng() < 0.72) pushTree(pine, gx, env.y, gz, s, 70);
       else pushTree(broad, gx, env.y, gz, s, 70);
+    }
+  });
+  /* 1b) Desert oasis palm groves (user: redistribute the desert trees into
+     clusters at the water, not a lone uniform scatter) */
+  WT.LAKES.forEach(function(L){
+    var cBiome = WT.classifyBiome(envAt(grid, L.x + L.r * 1.3, L.z));
+    if (cBiome !== 'desert' && cBiome !== 'rockyDesert') return;
+    for (var ot = 0; ot < 260 && treeCount() < q.trees; ot++){
+      var oa = rng() * Math.PI * 2, orad = L.r * (1.02 + rng() * 0.5);
+      var ox = L.x + Math.cos(oa) * orad, oz = L.z + Math.sin(oa) * orad;
+      var oenv = envAt(grid, ox, oz);
+      if (oenv.y < 1.3 || oenv.y > 2080 || oenv.lakeInf > 0.30) continue;
+      var ob = WT.classifyBiome(oenv);
+      if (ob !== 'desert' && ob !== 'rockyDesert' && ob !== 'grassland' && ob !== 'savanna') continue;
+      if (nearSite(ox, oz) || slopeAt(grid, ox, oz) > 2.4) continue;
+      pushTree(palm, ox, oenv.y, oz, 12 + rng() * 8, 100);
     }
   });
   /* 2) Open-country trees: medium, spaced, inside grove regions with clear
@@ -890,7 +1083,7 @@ function buildVegetation(v, sites){
     var biome2 = WT.classifyBiome(env2);
     if (skipBiome(biome2)) continue;
     if (nearSite(gx2, gz2)) continue;
-    if (slopeAt(grid, gx2, gz2) > 0.62) continue;
+    if (slopeAt(grid, gx2, gz2) > 2.4) continue;
     if (env2.lakeInf > 0.12 && rng() < 0.94) continue; /* around lakes: very light */
     var roll = rng();
     var s2 = 11 + rng() * 9; /* medium trees */
@@ -902,11 +1095,11 @@ function buildVegetation(v, sites){
       else pushTree(broad, gx2, env2.y, gz2, s2, 85);
     } else if (biome2 === 'grassland' || biome2 === 'savanna'){
       if (roll > groveD * clump * 0.45 + 0.03) continue;
-      if (biome2 === 'savanna' && rng() < 0.3) pushTree(palm, gx2, env2.y, gz2, s2 * 0.9, 95);
+      if (biome2 === 'savanna' && rng() < 0.18) pushTree(palm, gx2, env2.y, gz2, s2 * 0.9, 95);
       else if (rng() < 0.3) pushTree(pine, gx2, env2.y, gz2, s2, 85);
       else pushTree(broad, gx2, env2.y, gz2, s2, 85);
     } else if (biome2 === 'snow' || biome2 === 'tundra'){
-      if (env2.y > 520) continue;
+      if (env2.y > 2080) continue;
       if (roll > (biome2 === 'snow' ? 0.20 : 0.07)) continue;
       pushTree(frost, gx2, env2.y, gz2, s2 * 0.95, 80); /* white frozen-pole trees */
     } else if (biome2 === 'mountain'){
@@ -915,7 +1108,7 @@ function buildVegetation(v, sites){
       /* desert trees are palms only: an oasis fringe near lake water and
          rare lone palms elsewhere. */
       var wet = env2.lakeInf > 0.18;
-      if (!wet && roll > 0.035) continue;
+      if (!wet && roll > 0.015) continue; /* lone desert palms rarer now (groves live at the oases) */
       pushTree(palm, gx2, env2.y, gz2, s2 * 0.95, 100);
     }
   }
@@ -926,7 +1119,7 @@ function buildVegetation(v, sites){
     if (renv.y < 0.9) continue;
     var rbiome = WT.classifyBiome(renv);
     var p = (rbiome === 'mountain' || rbiome === 'rockyDesert') ? 0.6 :
-      (renv.mountain > 0.25 || slopeAt(grid, rx, rz) > 0.38) ? 0.4 : 0.10;
+      (renv.mountain > 0.25 || slopeAt(grid, rx, rz) > 1.5) ? 0.4 : 0.10;
     if (rng() > p) continue;
     if (nearSite(rx, rz)) continue;
     var rs = 3.6 + rng() * 15.6;
@@ -1378,6 +1571,23 @@ function buildCapitalNear(c, site, tier, style, rng){
     }
     b.box(bw * 0.3, terraceTop + bh * 0.5, bd * 0.3, bw * 0.4, bh * 0.4, bd * 0.4, 0.2, '#4a443c');
   }
+  /* night lights (user): street/window glows scattered through the
+     districts — one shared additive material ramped up after dark */
+  (function(){
+    var ptsArr = [];
+    for (var lp = 0; lp < 130; lp++){
+      var la = rng() * Math.PI * 2, lr2 = R * (0.18 + rng() * 0.72);
+      var lx = Math.cos(la) * lr2, lz = Math.sin(la) * lr2;
+      if (Math.abs(lx) > S - 0.8 || Math.abs(lz) > S - 0.8) continue;
+      ptsArr.push(lx, 0.5 + rng() * 1.8, lz);
+    }
+    for (var lw = 0; lw < 10; lw++) ptsArr.push(-bw * 0.4 + lw * bw * 0.09, terraceTop + bh * 0.5, bd / 2 + 0.15);
+    var lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(ptsArr, 3));
+    var lpMesh = new THREE.Points(lg, MAT.cityLights);
+    lpMesh.frustumCulled = false;
+    glow.add(lpMesh);
+  })();
   var g = new THREE.Group();
   g.add(b.build(MAT.vc));
   g.add(tb.build(MAT.texCity, true));
@@ -1473,9 +1683,24 @@ function buildCapitalFar(c, site, tier, style, rng){
       pickFacade(style, rng), pickRoofCell(style, rng), '#ffffff', K);
     b.pyramid(bx3, 0.2 + h3 + 0.22, bz3, w3 * 1.1, 0.45, w3 * 1.1, pal.roof, brot);
   }
+  (function(){ /* far-LOD night lights (user) */
+    var ptsArr = [];
+    for (var lp = 0; lp < 60; lp++){
+      var la = rng() * Math.PI * 2, lr2 = R * (0.2 + rng() * 0.7);
+      var lx = Math.cos(la) * lr2, lz = Math.sin(la) * lr2;
+      if (Math.abs(lx) > S - 0.8 || Math.abs(lz) > S - 0.8) continue;
+      ptsArr.push(lx, 0.5 + rng() * 1.5, lz);
+    }
+    var lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(ptsArr, 3));
+    var lpMesh = new THREE.Points(lg, MAT.cityLights);
+    lpMesh.frustumCulled = false;
+    b._farLights = lpMesh; /* attached to the far group below */
+  })();
   var g = new THREE.Group();
   g.add(b.build(MAT.vc));
   g.add(tb.build(MAT.texCity, true));
+  if (b._farLights) g.add(b._farLights);
   g.scale.setScalar(K);
   return g;
 }
@@ -1498,7 +1723,20 @@ function buildBaseCamp(c, site, rng){
   b.prism(R * 0.38, 1.0, R * 0.25, 1.3, 0.8, 1.5, '#7a6a45', -0.2);
   b.box(0, 1.15, 0, 0.14, 2.3, 0.14, 0, '#5a4630');
   b.box(0.62, 2.05, 0, 1.2, 0.6, 0.07, 0, c.color || '#b0803a');
+  (function(){ /* camp lights after dark */
+    var ptsArr = [];
+    for (var lp = 0; lp < 14; lp++){
+      var la = rng() * Math.PI * 2, lr2 = R * (0.2 + rng() * 0.75);
+      ptsArr.push(Math.cos(la) * lr2, 0.4 + rng() * 0.8, Math.sin(la) * lr2);
+    }
+    var lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(ptsArr, 3));
+    var lpMesh = new THREE.Points(lg, MAT.cityLights);
+    lpMesh.frustumCulled = false;
+    b._campLights = lpMesh;
+  })();
   var g = new THREE.Group();
+  if (b._campLights) g.add(b._campLights);
   g.add(b.build(MAT.vc));
   g.scale.setScalar(K);
   return { group: g, topY: 2.6 * K };
@@ -1564,12 +1802,15 @@ function buildCapitals(v, sites, opts){
     proxy.userData.sharedGeo = false;
     group.add(proxy);
     v.cityProxies.push(proxy);
-    /* label */
-    var label = labelSprite(c, !!c.isBase);
-    label.scale.multiplyScalar(clamp(site.R / 48, 3, 9.6)); /* labels grow with the grander cities (bounds x3 for the x3 continent) */
-    label.position.set(site.gx, gy + topY + 4.6, site.gz);
-    group.add(label);
-    v._labels.push({ sp: label, w: label.scale.x, h: label.scale.y }); /* scaled live with zoom in the loop */
+    /* label (user): your OWN city always shows its name + power; every other
+       city is labelled only while selected (tapped) — never written on the map */
+    if (c.me || (opts && String(opts.selectedId) === String(site.id))){
+      var label = labelSprite(c, !!c.isBase);
+      label.scale.multiplyScalar(clamp(site.R / 48, 3, 9.6)); /* labels grow with the grander cities (bounds x3 for the x3 continent) */
+      label.position.set(site.gx, gy + topY + 4.6, site.gz);
+      group.add(label);
+      v._labels.push({ sp: label, w: label.scale.x, h: label.scale.y }); /* scaled live with zoom in the loop */
+    }
     /* selected gold ring */
     if (opts && String(opts.selectedId) === String(site.id)){
       var ring = new THREE.Mesh(new THREE.TorusGeometry(site.R * 1.18, Math.max(0.16, site.R * 0.012), 8, 48), MAT.gold);
@@ -2059,6 +2300,58 @@ function buildAttackLayer(v, pts){
 
 /* ---------------- camera rig: strategy pan / zoom / fly ---------------- */
 var SUN_DIR = new THREE.Vector3(180, 260, 120).normalize();
+var SUN_DAY_DIR = SUN_DIR.clone();
+var MOON_DIR = new THREE.Vector3(-0.38, 0.72, -0.42).normalize();
+var DUSK_DIR = new THREE.Vector3(-0.85, 0.16, 0.25).normalize();
+/* Day/night cycle (user): day -> sunset -> SHORT night -> sunrise -> day.
+   300s total; the night proper is ~45s so it never bothers anyone, and the
+   moon stays bright enough to read cities, mountains and walls clearly. */
+var DN_CYCLE = 300;
+function dayNightAt(tSec){
+  var ph = ((tSec % DN_CYCLE) + DN_CYCLE) % DN_CYCLE;
+  var night = smoothstep(200, 218, ph) * (1 - smoothstep(245, 263, ph));
+  var dusk = Math.max(
+    smoothstep(178, 200, ph) * (1 - smoothstep(200, 218, ph)),
+    smoothstep(245, 263, ph) * (1 - smoothstep(263, 285, ph)));
+  return { night: night, dusk: dusk, phase: ph };
+}
+var _dnCol = new THREE.Color(), _dnDir = new THREE.Vector3();
+var DN_DAY = { sun: new THREE.Color(0xfff2d8), hemiSky: new THREE.Color(0xcfe4ff), hemiGnd: new THREE.Color(0x66754f),
+  fog: new THREE.Color(0xc2d9ec), cTop: new THREE.Color(0x2f6cb4), cMid: new THREE.Color(0x7fb0de),
+  cHor: new THREE.Color(0xc2d9ec), cSun: new THREE.Color(0xffdfae) };
+var DN_NIGHT = { sun: new THREE.Color(0xa9c4ee), hemiSky: new THREE.Color(0x8298c8), hemiGnd: new THREE.Color(0x25352a),
+  fog: new THREE.Color(0x1b2e4e), cTop: new THREE.Color(0x081830), cMid: new THREE.Color(0x16305c),
+  cHor: new THREE.Color(0x1d3a66), cSun: new THREE.Color(0xdfe9ff) };
+var DN_DUSK = new THREE.Color(0xff9a3d);
+function applyDayNight(v, nowMs){
+  var dn = dayNightAt(nowMs / 1000), night = dn.night, dusk = dn.dusk;
+  if (v.sun){
+    v.sun.intensity = lerp(2.1, 1.15, night) /* bright moon: cities and peaks stay readable (user) */ * (1 - dusk * 0.22);
+    v.sun.color.copy(DN_DAY.sun).lerp(DN_NIGHT.sun, night).lerp(DN_DUSK, dusk * (1 - night) * 0.65);
+  }
+  if (v.hemi){
+    v.hemi.intensity = lerp(0.8, 0.48, night);
+    v.hemi.color.copy(DN_DAY.hemiSky).lerp(DN_NIGHT.hemiSky, night);
+    v.hemi.groundColor.copy(DN_DAY.hemiGnd).lerp(DN_NIGHT.hemiGnd, night);
+  }
+  _dnDir.copy(SUN_DAY_DIR).lerp(DUSK_DIR, dusk).lerp(MOON_DIR, night).normalize();
+  SUN_DIR.copy(_dnDir); /* the sky shader's sunDir uniform references SUN_DIR: glow follows into the moon */
+  if (v.scene){
+    _dnCol.copy(DN_DAY.fog).lerp(DN_DUSK, dusk * (1 - night) * 0.55).lerp(DN_NIGHT.fog, night);
+    if (v.scene.fog) v.scene.fog.color.copy(_dnCol);
+    if (v.scene.background && v.scene.background.copy) v.scene.background.copy(_dnCol);
+  }
+  if (v.sky && v.sky.material && v.sky.material.uniforms){
+    var U = v.sky.material.uniforms;
+    U.cTop.value.copy(DN_DAY.cTop).lerp(DN_NIGHT.cTop, night);
+    U.cMid.value.copy(DN_DAY.cMid).lerp(DN_NIGHT.cMid, night);
+    U.cHor.value.copy(DN_DAY.cHor).lerp(DN_DUSK, dusk * (1 - night) * 0.6).lerp(DN_NIGHT.cHor, night);
+    U.cSun.value.copy(DN_DAY.cSun).lerp(DN_DUSK, dusk * (1 - night) * 0.8).lerp(DN_NIGHT.cSun, night);
+  }
+  if (v.cloudMats) v.cloudMats.forEach(function(m){ m.opacity = lerp(0.72, 0.30, night); });
+  if (MAT.cityLights) MAT.cityLights.opacity = lerp(0.16, 0.95, night); /* every city's lights wake up after dark */
+  return dn;
+}
 var CAM_MIN = 90, CAM_MAX = 13800; /* strategy zoom range on the 28800-wide continent */
 function newRig(v){
   return {
@@ -2080,7 +2373,7 @@ function flyTo(v, gx, gz, dist, ms){
   r.touched = true;
   if (reduced || !ms || ms <= 0){
     r.gx = r.tx = gx; r.gz = r.tz = gz; r.gd = r.dist = dist; r.fly = null;
-    r._dySnap = true; /* a flight re-grounds the datum at its destination */
+    r._dySnap = true; r._dyTarget = null; /* a flight re-grounds the datum at its destination */
     return;
   }
   r.fly = { x0: r.tx, z0: r.tz, d0: r.dist, x: gx, z: gz, d: dist, t0: performance.now(), dur: ms };
@@ -2094,7 +2387,7 @@ function rigApply(v, dt){
     r.tz = lerp(r.fly.z0, r.fly.z, e);
     r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
     r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
-    if (k >= 1){ r.dist = r.fly.d; r.fly = null; r._dySnap = true; }
+    if (k >= 1){ r.dist = r.fly.d; r.fly = null; r._dySnap = true; r._dyTarget = null; }
   } else if (dt > 0){
     /* Pan polish (the old rig snapped back): dragging already moves goal and
        camera together 1:1. On release a gentle, speed-capped glide decays
@@ -2120,14 +2413,25 @@ function rigApply(v, dt){
     if (Math.abs(r.gd - r.dist) < 0.02) r.dist = r.gd;
   }
   var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
-  /* Camera datum (user-confirmed): the aim height re-grounds ONLY while the
-     player zooms or flies. Pure panning across mountains keeps the exact
-     same camera height — the terrain never lifts the camera by itself. */
-  var distMoved = Math.abs(r.dist - (r._pdist == null ? r.dist : r._pdist));
-  r._pdist = r.dist;
-  if (r.dy == null) r.dy = gy;
-  if (r._dySnap){ r.dy = gy; r._dySnap = false; }
-  else if ((distMoved > 0.01 || r.fly) && dt > 0) r.dy += (gy - r.dy) * (1 - Math.exp(-dt * 10));
+  /* Camera datum (user-confirmed + anti-tremble): pure panning NEVER moves
+     the aim height. It re-grounds only on discrete zoom/fly/pinch-end events
+     (_dySnap), and then smoothly — the raw slope sample is low-passed first
+     so steep x4 faces cannot make the camera tremble cell-to-cell, and the
+     continuous follow-while-zoom-settles drift is gone entirely. */
+  var dts = Math.max(dt || 0, 0.001);
+  if (r._gyS == null) r._gyS = gy;
+  r._gyS += (gy - r._gyS) * (1 - Math.exp(-dts * 2.5));
+  if (r.dy == null) r.dy = r._gyS;
+  if (r._pgd == null) r._pgd = r.gd;
+  if (Math.abs(r.gd - r._pgd) > 0.01){ r._dySnap = true; r._dyTarget = null; r._dyTarget = null; } /* any zoom-goal change re-grounds */
+  r._pgd = r.gd;
+  if (r._dySnap){
+    if (r._dyTarget == null) r._dyTarget = r._gyS; /* frozen at the event: later panning can never drag the aim height */
+    r.dy += (r._dyTarget - r.dy) * (1 - Math.exp(-dts * 9));
+    if (Math.abs(r._dyTarget - r.dy) < 0.5){ r.dy = r._dyTarget; r._dySnap = false; r._dyTarget = null; }
+  } else if (r.fly && dt > 0){
+    r.dy += (r._gyS - r.dy) * (1 - Math.exp(-dts * 3.5)); /* ease along the flight path, smoothed */
+  }
   var f = smoothstep(120, CAM_MAX, r.dist);
   var el = lerp(0.97, 0.60, f); /* steep near, shallower overview */
   var ty = Math.max(r.dy, 0) + 1.5;
@@ -2264,6 +2568,7 @@ function bindCamera(v){
     e.preventDefault();
     var r = v.rig;
     r.touched = true; r.fly = null;
+    r._dySnap = true; r._dyTarget = null; /* wheel zoom re-grounds (smoothed in rigApply) */
     var before = groundOf(e);
     var old = r.gd;
     r.gd = clamp(old * Math.exp(clamp(e.deltaY, -240, 240) * 0.0013), CAM_MIN, CAM_MAX);
@@ -2553,7 +2858,8 @@ function mountMap(el, pts, px, py, opts){
       scene.background = new THREE.Color(0x87bfe8);
       scene.fog = new THREE.Fog(0xc2d9ec, 5700, 26400); /* aerial perspective across the immense continent */
       var camera = new THREE.PerspectiveCamera(46, 1, 0.5, 36000);
-      scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x66754f, 0.8));
+      var hemi = new THREE.HemisphereLight(0xcfe4ff, 0x66754f, 0.8);
+      scene.add(hemi);
       var sun = new THREE.DirectionalLight(0xfff2d8, 2.1);
       sun.castShadow = qualityLevel() !== 'low';
       if (sun.castShadow){
@@ -2561,7 +2867,7 @@ function mountMap(el, pts, px, py, opts){
         sun.shadow.mapSize.set(shTex, shTex);
         sun.shadow.camera.left = -520; sun.shadow.camera.right = 520;
         sun.shadow.camera.top = 520; sun.shadow.camera.bottom = -520;
-        sun.shadow.camera.near = 80; sun.shadow.camera.far = 2400;
+        sun.shadow.camera.near = 100; sun.shadow.camera.far = 9000; /* covers the x4 peak heights from the fixed-height rig */
         sun.shadow.bias = -0.0004; sun.shadow.normalBias = 2.4;
       }
       sun.position.set(180, 260, 120);
@@ -2593,7 +2899,7 @@ function mountMap(el, pts, px, py, opts){
         var cm = new THREE.Mesh(cloudGeo, cloudMats[ci2 % 3]);
         var cwd = 1950 + cloudRng() * 2250;
         cm.scale.set(cwd, 1, cwd * (0.40 + cloudRng() * 0.14));
-        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 2400), 1250 + cloudRng() * 350 /* decks ride above the x5 peaks */, (cloudRng() - 0.5) * 2 * (HALF + 2400));
+        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 2400), 4600 + cloudRng() * 700 /* decks ride above the x20 peaks */, (cloudRng() - 0.5) * 2 * (HALF + 2400));
         cm.rotation.y = cloudRng() * Math.PI;
         cm.userData.v = 10.5 + cloudRng() * 14.4;
         cm.renderOrder = 6;
@@ -2602,7 +2908,7 @@ function mountMap(el, pts, px, py, opts){
       scene.add(clouds);
       view = {
         el: el, holder: holder, renderer: renderer, scene: scene, camera: camera,
-        clouds: clouds, sky: sky, sun: sun, effects: [], cityFireUntil: {}, sig: '', _terrainKey: '',
+        clouds: clouds, cloudMats: cloudMats, hemi: hemi, sky: sky, sun: sun, effects: [], cityFireUntil: {}, sig: '', _terrainKey: '',
         cityPos: {}, cityProxies: [], terrainMeshes: [], _pulseRings: [],
         onSelect: null, onOwn: null, onPickPoint: null, onEmptyPoint: null,
         pickMode: false, tapHighlight: null,
@@ -2718,6 +3024,7 @@ function startLoop(v){
     if (v._ctxLost) return;
     try {
       rigApply(v, dt);
+      applyDayNight(v, now);
       if (v._pressRing){
         var pk2 = clamp01((performance.now() - v._pressRing.born) / 600);
         var pr2 = 9 + pk2 * 48;
@@ -2732,12 +3039,15 @@ function startLoop(v){
       }
       /* sky dome follows the camera; the shadow frustum follows the pan target */
       if (v.sky) v.sky.position.copy(v.camera.position);
-      if (v.sun && v.sun.castShadow){
+      if (v.sun){
         var snap = 1.8; /* coarser shadow-follow snap: no shadow swimming shimmer */
         var stx = Math.round(v.rig.tx / snap) * snap, stz = Math.round(v.rig.tz / snap) * snap;
-        var sgy = v.grid ? heightAt(v.grid, stx, stz) : 4;
-        v.sun.target.position.set(stx, sgy, stz);
-        v.sun.position.set(stx + SUN_DIR.x * 980, sgy + SUN_DIR.y * 980, stz + SUN_DIR.z * 980);
+        /* ANTI-TREMBLE (user): the shadow target rides at y=0 ALWAYS. Sampling
+           the slope height here made the sun jump between frames on steep
+           faces — light flicker that read as the camera trembling near
+           mountains. The long shadow frustum covers the x4 peak heights. */
+        v.sun.target.position.set(stx, 0, stz);
+        v.sun.position.set(stx + SUN_DIR.x * 2600, SUN_DIR.y * 2600, stz + SUN_DIR.z * 2600);
       }
       /* city labels keep a readable screen size at every zoom */
       if (v._labels && v._labels.length){
@@ -2882,9 +3192,10 @@ window.ExternalWorld = {
     view._terrainKey = ''; /* vegetation density follows quality */
   },
   invalidate: function(){ if (view){ view.sig = ''; view._terrainKey = ''; } },
+  dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-7', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-8', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
