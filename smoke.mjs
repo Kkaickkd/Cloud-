@@ -590,9 +590,9 @@ try {
      (man.icons||[]).length>=4 && (man.icons||[]).every(i=>/-v3662\.png$/.test(i.src)));
   const swRes = await fetch(BASE+'/sw.js');
   const swText = await swRes.text();
-  ok('service worker يُقدَّم بـMIME صحيح وno-cache ونطاق / ولا يخزّن /api/',
+  ok('service worker يُقدَّم بـMIME صحيح وno-store ونطاق / ولا يخزّن /api/',
      swRes.ok && (swRes.headers.get('content-type')||'').includes('javascript')
-     && (swRes.headers.get('cache-control')||'').includes('no-cache')
+     && (swRes.headers.get('cache-control')||'').includes('no-store')
      && swRes.headers.get('service-worker-allowed')==='/'
      && swText.includes("startsWith('/api/')") && swText.includes('offline.html')
      && swText.includes('caches.delete')
