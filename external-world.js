@@ -986,66 +986,137 @@ function roofTopPlain(b, style, x, y, z, w, h, d, rotY, rng, pal){
 }
 function buildCapitalNear(c, site, tier, style, rng){
   var pal = STYLES[style];
-  var R = 5.6 + tier * 1.15; /* builder units; the finished group is scaled by K */
+  var R = 5.6 + tier * 1.15; /* builder units; the finished group is scaled by K (=5.4) */
   var K = site.R / R;
   var b = new GeoBatch(), tb = new GeoBatch();
+  var glow = new THREE.Group(); /* gold lanterns: basic material, shared geo/mat */
   var accent = c.color || '#b0803a';
   var facade = pickFacade(style, rng);
   var roofc = pickRoofCell(style, rng);
   var tint = rng() < 0.35 ? '#f4ecda' : '#ffffff';
-  /* plaza disc + roads */
-  b.cyl(0, 0.09, 0, R * 1.04, 0.18, pal.plaza, true);
-  b.box(0, 0.20, 0, 1.15, 0.06, R * 2.0, 0, pal.road);
-  b.box(0, 0.20, 0, R * 2.0, 0.06, 1.15, 0, pal.road);
+  var GOLD = '#d9b45c';
+  function lantern(x, y, z, r){
+    var m = new THREE.Mesh(GEO.sphere, MAT.gold);
+    m.position.set(x, y, z);
+    m.scale.set(r * 2, r * 2, r * 2);
+    glow.add(m);
+  }
+  /* beacon-minaret: square stone base, round shaft, balcony sherefe,
+     lit lantern glass, conical cap and a gold finial */
+  function minaret(x, z, h, capColor){
+    tb.texBox(x, 0.42, z, 0.66, 0.84, 0.66, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
+    b.cyl(x, 0.55 + h * 0.36, z, 0.175, h * 0.72, pal.wall, true);
+    b.cyl(x, 0.55 + h * 0.78, z, 0.32, 0.15, pal.wall2, true);
+    b.cyl(x, 0.55 + h * 0.90, z, 0.20, 0.24, '#ffe9b0', true);
+    b.cone(x, 0.72 + h * 0.98, z, 0.34, 0.62, capColor, 0);
+    b.ball(x, 0.85 + h * 1.02, z, 0.09, 1, GOLD);
+    lantern(x, 0.55 + h * 0.90, z, 0.13);
+  }
+  /* plaza disc with a stone border ring, avenues, ring road, fountain */
+  b.cyl(0, 0.06, 0, R * 1.12, 0.12, pal.wall2, true);
+  b.cyl(0, 0.12, 0, R * 1.04, 0.18, pal.plaza, true);
+  b.box(0, 0.23, 0, 1.5, 0.06, R * 2.05, 0, pal.road);
+  b.box(0, 0.23, 0, R * 2.05, 0.06, 1.5, 0, pal.road);
   var ringSegs = 26;
   for (var ri = 0; ri < ringSegs; ri++){
     var ra = ri / ringSegs * Math.PI * 2;
     var rr2 = R * 0.64;
-    b.box(Math.cos(ra) * rr2, 0.20, Math.sin(ra) * rr2, 1.5, 0.06, 0.95, -ra + Math.PI / 2, pal.road);
+    b.box(Math.cos(ra) * rr2, 0.23, Math.sin(ra) * rr2, 1.9, 0.06, 1.15, -ra + Math.PI / 2, pal.road);
   }
-  /* curtain wall: stone-block segments from the atlas (a fortification has no windows) */
-  var wallH = 0.55 + tier * 0.16;
-  var wallSegs = 22;
+  var bw = 2.5 + tier * 0.5, bd = (2.5 + tier * 0.5) * 0.92, bh = 1.8 + tier * 0.85;
+  var fountX = 0, fountZ = bd * 0.81 + 2.0;
+  b.cyl(fountX, 0.32, fountZ, 0.95, 0.32, pal.wall2, true);
+  b.cyl(fountX, 0.47, fountZ, 0.78, 0.10, '#5fb2d9', true);
+  b.cyl(fountX, 0.62, fountZ, 0.12, 0.4, pal.wall, true);
+  b.ball(fountX, 0.90, fountZ, 0.17, 1, GOLD);
+  lantern(fountX, 0.90, fountZ, 0.12);
+  /* curtain wall: battered stone base + upper curtain + wall-walk + merlons.
+     Atlas stone blocks (r150 merged texBox batch), exactly like walls in the
+     internal city; a real gap is left only at the south gate. */
+  var wallH = 0.85 + tier * 0.22;
+  var wallSegs = 24;
   for (var wi = 0; wi < wallSegs; wi++){
     var wa = wi / wallSegs * Math.PI * 2;
     var southness = Math.sin(wa); /* +z is south */
-    if (southness > 0.93 && Math.abs(Math.cos(wa)) < 0.25) continue; /* gate */
-    tb.texBox(Math.cos(wa) * R, wallH / 2 + 0.15, Math.sin(wa) * R, R * 0.30, wallH, 0.42, -wa + Math.PI / 2,
-      ROOF_CELL.stone, ROOF_CELL.stone, wi % 2 ? pal.wall : pal.wall2, K);
+    if (southness > 0.965 && Math.abs(Math.cos(wa)) < 0.18) continue; /* gate */
+    var wx = Math.cos(wa) * R, wz = Math.sin(wa) * R, wrot = -wa + Math.PI / 2;
+    tb.texBox(wx, wallH * 0.28 + 0.12, wz, R * 0.30, wallH * 0.56, 0.66, wrot,
+      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
+    tb.texBox(wx, wallH / 2 + 0.12, wz, R * 0.30, wallH, 0.46, wrot,
+      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
+    b.box(wx, wallH + 0.17, wz, R * 0.30, 0.12, 0.68, wrot, pal.wall2); /* wall-walk */
+    var tanX = -Math.sin(wa), tanZ = Math.cos(wa);
+    for (var mo = -1; mo <= 1; mo += 2){
+      b.box(wx + tanX * mo * R * 0.075, wallH + 0.36, wz + tanZ * mo * R * 0.075,
+        R * 0.11, 0.30, 0.20, wrot, pal.wall2); /* merlon */
+    }
   }
-  var towerCount = 4 + tier;
+  /* wall towers: plinth, drum, machicolation ring, conical cap, beacon */
+  var towerCount = 6 + tier;
   for (var tw = 0; tw < towerCount; tw++){
     var ta = tw / towerCount * Math.PI * 2 + 0.3;
+    var gateDist = Math.abs(((ta - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (gateDist < 0.30) continue; /* keep the gate front clear */
     var tx2 = Math.cos(ta) * R, tz2 = Math.sin(ta) * R;
-    var th = 1.15 + tier * 0.28;
-    b.cyl(tx2, th / 2 + 0.15, tz2, 0.42, th, pal.wall2, true);
-    b.cone(tx2, th + 0.45 + 0.15, tz2, 0.62, 0.9, style === 'snow' ? pal.roof2 : pal.roof, ta);
+    var th = 1.75 + tier * 0.42;
+    tb.texBox(tx2, 0.40, tz2, 1.1, 0.8, 1.1, -ta + Math.PI / 2,
+      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
+    b.cyl(tx2, th / 2 + 0.15, tz2, 0.52, th, pal.wall, true);
+    b.cyl(tx2, th + 0.02, tz2, 0.68, 0.26, pal.wall2, true);
+    b.cone(tx2, th + 0.62, tz2, 0.80, 0.95, style === 'snow' ? pal.roof2 : pal.roof, ta);
+    b.ball(tx2, th + 1.16, tz2, 0.11, 1, GOLD);
+    lantern(tx2, th + 1.16, tz2, 0.15);
   }
-  /* south gate: twin towers + lintel + banner */
-  b.cyl(-1.05, 1.0, R, 0.5, 2.0, pal.wall2, true);
-  b.cyl(1.05, 1.0, R, 0.5, 2.0, pal.wall2, true);
-  tb.texBox(0, 1.95, R, 2.9, 0.55, 0.7, 0, facade, ROOF_CELL.stone, tint, K);
-  b.box(0, 1.45, R + 0.40, 1.5, 0.75, 0.08, 0, accent);
-  /* palace / central landmark by biome style & tier */
-  var bw = 2.3 + tier * 0.55, bd = 2.3 + tier * 0.55, bh = 1.5 + tier * 0.75;
-  tb.texBox(0, 0.32, 0, bw * 1.35, 0.64, bd * 1.35, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
-  tb.texBox(0, 0.64 + bh / 2, 0, bw, bh, bd, 0, facade, roofc, tint, K);
-  b.box(0, 0.64 + bh + 0.07, 0, bw * 1.05, 0.14, bd * 1.05, 0, pal.wall2); /* cornice rim */
-  var topY = 0.64 + bh;
+  /* grand south gate: twin beacon towers, lintel, gold trim, portcullis, steps */
+  b.cyl(-1.8, 1.5, R, 0.64, 2.7, pal.wall, true);
+  b.cyl(1.8, 1.5, R, 0.64, 2.7, pal.wall, true);
+  b.cone(-1.8, 3.35, R, 0.85, 1.0, pal.roof, 0);
+  b.cone(1.8, 3.35, R, 0.85, 1.0, pal.roof, 0);
+  lantern(-1.8, 3.95, R, 0.17); lantern(1.8, 3.95, R, 0.17);
+  tb.texBox(0, 2.62, R, 4.6, 0.72, 0.8, 0, facade, ROOF_CELL.stone, tint, K);
+  b.box(0, 2.20, R + 0.42, 4.6, 0.14, 0.08, 0, GOLD);
+  b.box(0, 1.05, R - 0.28, 1.7, 2.1, 0.14, 0, '#241f1a');
+  b.box(0, 2.62, R + 0.46, 1.9, 0.52, 0.07, 0, accent);
+  for (var stp = 0; stp < 3; stp++)
+    b.box(0, 0.10, R + 0.75 + stp * 0.42, 3.4 - stp * 0.5, 0.20, 0.45, 0, pal.plaza);
+  /* palace precinct: three stone terraces with gold edge strips */
+  tb.texBox(0, 0.32, 0, bw * 1.62, 0.36, bd * 1.62, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
+  tb.texBox(0, 0.66, 0, bw * 1.40, 0.34, bd * 1.40, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
+  tb.texBox(0, 0.99, 0, bw * 1.20, 0.32, bd * 1.20, 0, ROOF_CELL.stone, ROOF_CELL.stone, tint, K);
+  b.box(0, 0.50, bd * 0.81 + 0.02, bw * 1.60, 0.08, 0.06, 0, GOLD);
+  b.box(0, 0.83, bd * 0.70 + 0.02, bw * 1.38, 0.08, 0.06, 0, GOLD);
+  b.box(0, 1.15, bd * 0.60 + 0.02, bw * 1.18, 0.08, 0.06, 0, GOLD);
+  var terraceTop = 1.15;
+  /* main hall + gold cornice + corner turrets + entrance + steps */
+  tb.texBox(0, terraceTop + bh / 2, 0, bw, bh, bd, 0, facade, roofc, tint, K);
+  b.box(0, terraceTop + bh + 0.06, 0, bw * 1.06, 0.13, bd * 1.06, 0, GOLD);
+  var topY = terraceTop + bh;
+  for (var ct = 0; ct < 4; ct++){
+    var csx = ct % 2 ? 1 : -1, csz = ct < 2 ? 1 : -1;
+    b.cyl(csx * bw * 0.52, terraceTop + bh * 0.55, csz * bd * 0.52, 0.30, bh * 1.1, pal.wall2, true);
+    b.cone(csx * bw * 0.52, terraceTop + bh * 1.1 + 0.35, csz * bd * 0.52, 0.46, 0.7, pal.roof, ct);
+  }
+  b.box(0, terraceTop + 0.62, bd / 2 + 0.05, 0.95, 1.24, 0.10, 0, '#2b241c');
+  b.box(0, terraceTop + 1.32, bd / 2 + 0.06, 1.3, 0.16, 0.10, 0, GOLD);
+  for (var pstep = 0; pstep < 3; pstep++)
+    b.box(0, 0.95 - pstep * 0.27, bd * 0.60 + 0.35 + pstep * 0.40, 2.4, 0.18, 0.42, 0, pal.plaza);
+  /* side wings standing on the plaza against the terrace */
+  var wingH = bh * 0.55;
+  [-1, 1].forEach(function(sx3){
+    var wx3 = sx3 * bw * 1.11;
+    tb.texBox(wx3, 0.21 + wingH / 2, 0, bw * 0.60, wingH, bd * 0.66, 0,
+      pickFacade(style, rng), pickRoofCell(style, rng), tint, K);
+    roofTopPlain(b, style, wx3, 0.21 + wingH, 0, bw * 0.60, wingH, bd * 0.66, 0, rng, pal);
+  });
+  /* biome crowns on the main hall */
   if (style === 'desert'){
     tb.texBox(0, topY + 0.25, 0, bw * 0.62, 0.5, bd * 0.62, 0, facade, roofc, tint, K);
     tb.texBox(0, topY + 0.72, 0, bw * 0.36, 0.44, bd * 0.36, 0, ROOF_CELL.stone, roofc, pal.wall, K);
-    b.dome(0, topY + 0.94, 0, Math.min(bw, bd) * 0.20, pal.roof2);
-    var minaretX = bw * 0.62;
-    b.cyl(minaretX, topY * 0.72, -bd * 0.3, 0.20, topY * 1.45, pal.wall2, true);
-    b.cyl(minaretX, topY * 1.18, -bd * 0.3, 0.34, 0.3, pal.wall, true);
-    b.cone(minaretX, topY * 1.45 + 0.5, -bd * 0.3, 0.34, 1.0, pal.roof, 0);
+    b.dome(0, topY + 0.94, 0, Math.min(bw, bd) * 0.24, pal.roof2);
   } else if (style === 'snow'){
     b.prism(0, topY + bh * 0.10, 0, bw * 1.16, bh * 0.55, bd * 1.10, pal.roof2, 0);
     tb.texBox(0, topY + bh * 0.62, 0, bw * 0.4, bh * 0.4, bd * 0.4, 0, ROOF_CELL.stone, ROOF_CELL.snow, pal.wall2, K);
     b.pyramid(0, topY + bh * 0.95, 0, bw * 0.52, bh * 0.45, bd * 0.52, '#7fb2d9', 0);
-    b.cyl(-bw * 0.55, topY * 0.62, bd * 0.42, 0.24, topY * 1.24, pal.wall2, true);
-    b.cone(-bw * 0.55, topY * 1.24 + 0.4, bd * 0.42, 0.42, 0.8, pal.roof2, 0);
   } else if (style === 'mountain'){
     tb.texBox(0, topY + 0.3, 0, bw * 0.7, 0.6, bd * 0.7, 0, ROOF_CELL.stone, ROOF_CELL.slate, pal.wall2, K);
     for (var cr = 0; cr < 4; cr++){ /* crenellations */
@@ -1053,27 +1124,26 @@ function buildCapitalNear(c, site, tier, style, rng){
       b.box(cxp, topY + 0.72, bd * 0.33, 0.28, 0.3, 0.24, 0, pal.wall2);
       b.box(cxp, topY + 0.72, -bd * 0.33, 0.28, 0.3, 0.24, 0, pal.wall2);
     }
-    b.cyl(bw * 0.5, topY * 0.7, 0, 0.3, topY * 1.4, pal.wall2, true);
-    b.cone(bw * 0.5, topY * 1.4 + 0.45, 0, 0.5, 0.9, pal.roof, 0.4);
     b.pyramid(0, topY + 0.85, 0, bw * 0.5, 0.9, bd * 0.5, pal.roof2, 0);
   } else {
-    b.dome(0, topY, 0, Math.min(bw, bd) * 0.34, pal.roof2);
-    b.cyl(0, topY + Math.min(bw, bd) * 0.34 + 0.45, 0, 0.09, 0.9, '#d9b45c', true);
-    b.ball(0, topY + Math.min(bw, bd) * 0.34 + 0.95, 0, 0.20, 1, '#d9b45c');
-    if (tier >= 2){
-      b.cyl(-bw * 0.58, topY * 0.6, -bd * 0.2, 0.26, topY * 1.2, pal.wall2, true);
-      b.cone(-bw * 0.58, topY * 1.2 + 0.4, -bd * 0.2, 0.46, 0.85, pal.roof, 0);
-      b.cyl(bw * 0.58, topY * 0.55, bd * 0.25, 0.22, topY * 1.1, pal.wall2, true);
-      b.cone(bw * 0.58, topY * 1.1 + 0.35, bd * 0.25, 0.40, 0.75, pal.roof, 0);
-    }
+    b.dome(0, topY, 0, Math.min(bw, bd) * 0.36, pal.roof2);
+    b.cyl(0, topY + Math.min(bw, bd) * 0.36 + 0.45, 0, 0.09, 0.9, GOLD, true);
+    b.ball(0, topY + Math.min(bw, bd) * 0.36 + 0.95, 0, 0.20, 1, GOLD);
+    lantern(0, topY + Math.min(bw, bd) * 0.36 + 0.95, 0, 0.16);
   }
-  /* flagpole with city colour banner */
-  b.cyl(0, topY + 0.9, bd * 0.55 + 0.8, 0.05, 1.9, '#8a8a86', true);
-  b.box(0.55, topY + 1.55, bd * 0.55 + 0.8, 1.05, 0.55, 0.06, 0, accent);
-  /* districts: deterministic ring layout, roads at the avenues skipped.
-     Walls wear the facade atlas; taller blocks get a setback upper floor. */
-  var rings = [R * 0.40, R * 0.63, R * 0.86];
-  var counts = [5 + tier, 7 + tier * 2, 9 + tier * 2];
+  /* four palace minaret-beacons framing the precinct (taller at the front) */
+  var capColor = style === 'snow' ? pal.roof2 : pal.roof;
+  minaret(-bw * 1.02, bd * 1.02, topY * 1.45, capColor);
+  minaret(bw * 1.02, bd * 1.02, topY * 1.45, capColor);
+  minaret(-bw * 1.02, -bd * 1.02, topY * 1.22, capColor);
+  minaret(bw * 1.02, -bd * 1.02, topY * 1.22, capColor);
+  /* flagpole on the top terrace with the city-colour banner */
+  b.cyl(0, (terraceTop + topY + 1.6) / 2, bd * 0.52, 0.05, topY + 0.45, '#8a8a86', true);
+  b.box(0.62, topY + 1.25, bd * 0.52, 1.25, 0.62, 0.06, 0, accent);
+  /* districts: deterministic ring layout outside the palace precinct.
+     Walls wear the facade atlas; tall blocks get a cornice or a setback. */
+  var rings = [Math.max(R * 0.44, bw * 1.15 + 1.9), R * 0.66, R * 0.84];
+  var counts = [6 + tier, 8 + tier * 2, 10 + tier * 2];
   for (var rg2 = 0; rg2 < 3; rg2++){
     var slots = counts[rg2];
     var phase = rng() * Math.PI * 2;
@@ -1082,28 +1152,36 @@ function buildCapitalNear(c, site, tier, style, rng){
       var street = Math.abs(Math.sin(ang * 2)) < 0.10 || Math.abs(Math.cos(ang * 2)) < 0.10;
       if (street) continue;
       var bx2 = Math.cos(ang) * rings[rg2], bz2 = Math.sin(ang) * rings[rg2];
+      if (Math.abs(bx2) < bw * 1.55 && Math.abs(bz2) < bd * 1.05) continue; /* palace precinct */
+      var fdx = bx2 - fountX, fdz = bz2 - fountZ;
+      if (fdx * fdx + fdz * fdz < 4.8) continue; /* fountain clearing */
       var rot = -ang + Math.PI / 2 + (rng() - 0.5) * 0.14;
-      var w2 = 0.9 + rng() * 1.1 + tier * 0.12;
-      var d2 = 0.9 + rng() * 0.9;
+      var w2 = 1.05 + rng() * 1.3 + tier * 0.16;
+      var d2 = 1.0 + rng() * 1.0 + tier * 0.08;
       var isCommercial = rg2 === 0 && rng() < 0.55;
-      var h2 = (isCommercial ? 1.5 + rng() * 1.1 : 0.75 + rng() * 1.05) * (1 + tier * 0.14);
+      var h2 = (isCommercial ? 1.9 + rng() * 1.6 : 1.0 + rng() * 1.5) * (1 + tier * 0.16);
       tb.texBox(bx2, 0.18 + h2 / 2, bz2, w2, h2, d2, rot, pickFacade(style, rng), pickRoofCell(style, rng),
         rng() < 0.25 ? '#efe6d2' : tint, K);
-      if (h2 > 1.5){
-        tb.texBox(bx2, 0.18 + h2 + 0.27, bz2, w2 * 0.6, 0.54, d2 * 0.6, rot, facade, roofc, tint, K);
-        roofTopPlain(b, style, bx2, 0.18 + h2 + 0.54, bz2, w2 * 0.6, 0.54, d2 * 0.6, rot, rng, pal);
+      var top2 = 0.18 + h2;
+      if (h2 > 1.9){
+        tb.texBox(bx2, top2 + 0.27, bz2, w2 * 0.6, 0.54, d2 * 0.6, rot, facade, roofc, tint, K);
+        roofTopPlain(b, style, bx2, top2 + 0.54, bz2, w2 * 0.6, 0.54, d2 * 0.6, rot, rng, pal);
       } else {
-        roofTopPlain(b, style, bx2, 0.18 + h2, bz2, w2, h2, d2, rot, rng, pal);
+        roofTopPlain(b, style, bx2, top2, bz2, w2, h2, d2, rot, rng, pal);
+        if (h2 > 1.55) b.box(bx2, top2 + 0.05, bz2, w2 * 1.08, 0.12, d2 * 1.08, rot, pal.wall2);
       }
     }
   }
-  /* market stalls near the south avenue (tier>=1) */
+  /* market stalls flanking the south avenue, beyond the precinct (tier>=1) */
   if (tier >= 1){
+    var stallZ0 = bd * 1.15 + 1.1;
     for (var mk = 0; mk < 4 + tier; mk++){
-      var mx = -1.8 + (mk % 3) * 1.7 + (rng() - 0.5) * 0.4;
-      var mz = 2.6 + Math.floor(mk / 3) * 1.6;
-      b.box(mx, 0.5, mz, 0.9, 0.65, 0.8, (rng() - 0.5) * 0.4, pal.wall2);
-      b.box(mx, 0.92, mz, 1.15, 0.10, 1.0, (rng() - 0.5) * 0.4, mk % 2 ? accent : pal.roof);
+      var mz2 = stallZ0 + Math.floor(mk / 2) * 1.55;
+      if (mz2 > R - 1.1) continue;
+      var mx = (mk % 2 ? -1.85 : 1.85) + (rng() - 0.5) * 0.3;
+      var mrot = (rng() - 0.5) * 0.3;
+      b.box(mx, 0.5, mz2, 0.9, 0.65, 0.8, mrot, pal.wall2);
+      b.box(mx, 0.92, mz2, 1.15, 0.10, 1.0, mrot, mk % 2 ? accent : pal.roof);
     }
   }
   /* parks: discs with the same jittered canopies as the wild forest */
@@ -1111,6 +1189,7 @@ function buildCapitalNear(c, site, tier, style, rng){
   for (var pk = 0; pk < parks; pk++){
     var pa = rng() * Math.PI * 2, pr2 = R * (0.5 + rng() * 0.3);
     var px = Math.cos(pa) * pr2, pz = Math.sin(pa) * pr2;
+    if (Math.abs(px) < bw * 1.5 && Math.abs(pz) < bd) continue;
     b.cyl(px, 0.24, pz, 0.9 + rng() * 0.5, 0.10, style === 'snow' ? '#9db8a8' : pal.park, true);
     for (var pt = 0; pt < 3; pt++){
       var tx3 = px + (rng() - 0.5) * 1.2, tz3 = pz + (rng() - 0.5) * 1.2;
@@ -1127,39 +1206,78 @@ function buildCapitalNear(c, site, tier, style, rng){
       var sa = rng() * Math.PI * 2, sr = R * (0.3 + rng() * 0.55);
       b.box(Math.cos(sa) * sr, 0.30, Math.sin(sa) * sr, 0.9 + rng(), 0.22, 0.8 + rng(), rng() * 3, '#33302b');
     }
-    b.box(bw * 0.3, topY * 0.75, bd * 0.3, bw * 0.4, bh * 0.4, bd * 0.4, 0.2, '#4a443c');
+    b.box(bw * 0.3, terraceTop + bh * 0.5, bd * 0.3, bw * 0.4, bh * 0.4, bd * 0.4, 0.2, '#4a443c');
   }
   var g = new THREE.Group();
   g.add(b.build(MAT.vc));
   g.add(tb.build(MAT.texCity, true));
+  g.add(glow);
   g.scale.setScalar(K);
   return { group: g, topY: topY * K };
 }
 function buildCapitalFar(c, site, tier, style, rng){
+  /* Far LOD must still read as a grand walled city: this is what shows at
+     normal map zoom. Same merged-batch + facade-atlas technique, coarser. */
   var pal = STYLES[style];
   var R = 5.6 + tier * 1.15;
   var K = site.R / R;
   var b = new GeoBatch(), tb = new GeoBatch();
   var accent = c.color || '#b0803a';
   var facade = pickFacade(style, rng);
-  b.cyl(0, 0.09, 0, R * 1.02, 0.18, pal.plaza, true);
-  b.cyl(0, 0.55, 0, R * 0.99, 0.8, pal.wall2, true);
-  var bw = 2.3 + tier * 0.55, bh = 1.6 + tier * 0.8;
-  tb.texBox(0, 0.3 + bh / 2, 0, bw, bh, bw, 0, facade, pickRoofCell(style, rng), '#ffffff', K);
-  if (style === 'desert') b.dome(0, 0.3 + bh, 0, bw * 0.3, pal.roof2);
-  else if (style === 'snow') b.prism(0, 0.3 + bh, 0, bw * 1.1, bh * 0.5, bw * 1.05, pal.roof2, 0);
-  else if (style === 'mountain') b.pyramid(0, 0.3 + bh + 0.3, 0, bw * 0.7, 1.0, bw * 0.7, pal.roof, 0);
-  else b.dome(0, 0.3 + bh, 0, bw * 0.32, pal.roof2);
-  b.cone(0, 0.3 + bh + 1.15, 0, 0.28, 1.1, accent, 0);
-  var blocks = 7 + tier * 3;
+  var GOLD = '#d9b45c';
+  /* plaza, curtain-wall drum and wall-walk ring */
+  b.cyl(0, 0.09, 0, R * 1.08, 0.18, pal.plaza, true);
+  b.cyl(0, 0.72, 0, R * 1.0, 1.15, pal.wall2, true);
+  b.cyl(0, 1.36, 0, R * 1.04, 0.14, pal.wall, true);
+  /* perimeter towers with conical caps and gold beacons */
+  var towerCount = 6 + tier;
+  for (var tw = 0; tw < towerCount; tw++){
+    var ta = tw / towerCount * Math.PI * 2 + 0.3;
+    var gateDist = Math.abs(((ta - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (gateDist < 0.30) continue;
+    var th = 2.0 + tier * 0.4;
+    var tx2 = Math.cos(ta) * R, tz2 = Math.sin(ta) * R;
+    b.cyl(tx2, th / 2 + 0.15, tz2, 0.55, th, pal.wall, true);
+    b.cone(tx2, th + 0.62, tz2, 0.82, 0.95, style === 'snow' ? pal.roof2 : pal.roof, ta);
+    b.ball(tx2, th + 1.16, tz2, 0.12, 1, GOLD);
+  }
+  /* south gate block with the city banner */
+  b.box(0, 1.1, R, 2.6, 2.2, 0.6, 0, pal.wall);
+  b.box(0, 2.35, R + 0.34, 2.0, 0.55, 0.08, 0, accent);
+  /* terraced palace with gold cornice and a tall central spire */
+  var bw = 2.5 + tier * 0.5, bh = 2.1 + tier * 0.95;
+  tb.texBox(0, 0.45, 0, bw * 1.5, 0.5, bw * 1.38, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
+  tb.texBox(0, 0.7 + bh / 2, 0, bw, bh, bw * 0.92, 0, facade, pickRoofCell(style, rng), '#ffffff', K);
+  b.box(0, 0.7 + bh + 0.06, 0, bw * 1.06, 0.13, bw * 0.98, 0, GOLD);
+  var topY = 0.7 + bh;
+  if (style === 'desert') b.dome(0, topY, 0, bw * 0.30, pal.roof2);
+  else if (style === 'snow') b.prism(0, topY + 0.2, 0, bw * 1.14, bh * 0.5, bw * 1.0, pal.roof2, 0);
+  else if (style === 'mountain') b.pyramid(0, topY + 0.5, 0, bw * 0.72, 1.1, bw * 0.66, pal.roof, 0);
+  else b.dome(0, topY, 0, bw * 0.34, pal.roof2);
+  b.cone(0, topY + 1.35, 0, 0.26, 1.5, accent, 0);
+  b.ball(0, topY + 2.15, 0, 0.15, 1, GOLD);
+  /* corner minaret-beacons: tall silhouettes framing the palace */
+  var capColor = style === 'snow' ? pal.roof2 : pal.roof;
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(sg, idx2){
+    var mx2 = sg[0] * bw * 1.05, mz2 = sg[1] * bw * 0.97;
+    var mh = (sg[1] > 0 ? topY * 1.4 : topY * 1.18);
+    b.cyl(mx2, mh / 2 + 0.2, mz2, 0.18, mh, pal.wall, true);
+    b.cyl(mx2, mh * 0.8 + 0.2, mz2, 0.30, 0.14, pal.wall2, true);
+    b.cone(mx2, mh + 0.55, mz2, 0.32, 0.7, capColor, idx2);
+    b.ball(mx2, mh + 0.95, mz2, 0.10, 1, GOLD);
+  });
+  /* district blocks filling the wall */
+  var blocks = 10 + tier * 4;
   for (var i = 0; i < blocks; i++){
-    var a = rng() * Math.PI * 2, rr3 = R * (0.35 + rng() * 0.5);
-    var h3 = 0.7 + rng() * (0.8 + tier * 0.3);
-    var w3 = 0.9 + rng() * 1.0;
+    var a = rng() * Math.PI * 2, rr3 = R * (0.42 + rng() * 0.46);
+    var bx3 = Math.cos(a) * rr3, bz3 = Math.sin(a) * rr3;
+    if (Math.abs(bx3) < bw * 1.45 && Math.abs(bz3) < bw * 1.1) continue;
+    var h3 = 0.9 + rng() * (1.1 + tier * 0.35);
+    var w3 = 1.0 + rng() * 1.2;
     var brot = rng() * 3;
-    tb.texBox(Math.cos(a) * rr3, 0.2 + h3 / 2, Math.sin(a) * rr3, w3, h3, w3, brot,
+    tb.texBox(bx3, 0.2 + h3 / 2, bz3, w3, h3, w3, brot,
       pickFacade(style, rng), pickRoofCell(style, rng), '#ffffff', K);
-    b.pyramid(Math.cos(a) * rr3, 0.2 + h3 + 0.22, Math.sin(a) * rr3, w3 * 1.1, 0.45, w3 * 1.1, pal.roof, brot);
+    b.pyramid(bx3, 0.2 + h3 + 0.22, bz3, w3 * 1.1, 0.45, w3 * 1.1, pal.roof, brot);
   }
   var g = new THREE.Group();
   g.add(b.build(MAT.vc));
@@ -1203,6 +1321,20 @@ function citySites(pts){
       id: c.me ? 'me' : c.id };
   });
 }
+/* attack staging heights follow the grand capitals: aim at palace roofs,
+   orbit above the minarets, flank the assault from outside the walls */
+function siteByKey(v, idKey){
+  if (!v || !v.citySites || idKey == null) return null;
+  for (var k in v.citySites){
+    var st2 = v.citySites[k];
+    if (String(st2.id) === String(idKey) || String(st2.c.id) === String(idKey)) return st2;
+  }
+  return null;
+}
+function siteTopOffset(v, idKey, dflt){
+  var st3 = siteByKey(v, idKey);
+  return st3 ? clamp(st3.R * 0.55, 4, 48) : (dflt || 6);
+}
 function buildCapitals(v, sites, opts){
   if (v.capitalGroup){ v.scene.remove(v.capitalGroup); disposeGroup(v.capitalGroup); }
   var group = new THREE.Group();
@@ -1227,7 +1359,7 @@ function buildCapitals(v, sites, opts){
       topY = near.topY;
       var lod2 = new THREE.LOD();
       lod2.addLevel(near.group, 0);
-      lod2.addLevel(far, 130); /* facade texture keeps the far LOD readable much deeper into the zoom */
+      lod2.addLevel(far, 260); /* grand capitals: the near detail holds deeper into the zoom */
       capitalGroup.add(lod2);
     }
     group.add(capitalGroup);
@@ -1240,12 +1372,13 @@ function buildCapitals(v, sites, opts){
     v.cityProxies.push(proxy);
     /* label */
     var label = labelSprite(c, !!c.isBase);
+    label.scale.multiplyScalar(clamp(site.R / 36, 1, 2.1)); /* labels grow with the grander cities */
     label.position.set(site.gx, gy + topY + 4.6, site.gz);
     group.add(label);
     v._labels.push({ sp: label, w: label.scale.x, h: label.scale.y }); /* scaled live with zoom in the loop */
     /* selected gold ring */
     if (opts && String(opts.selectedId) === String(site.id)){
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(site.R * 1.18, 0.16, 8, 48), MAT.gold);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(site.R * 1.18, Math.max(0.16, site.R * 0.012), 8, 48), MAT.gold);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(site.gx, gy + 0.35, site.gz);
       group.add(ring);
@@ -1603,8 +1736,8 @@ function buildAttackLayer(v, pts){
       var fromP = posFromGame(v, inbound.attackerPosition, 1.4);
       if (fromP){
         var mode = inbound.mode || 'combined';
-        var curve = arcCurve(fromP.clone().add(new THREE.Vector3(0, 2.5, 0)),
-          target.clone().add(new THREE.Vector3(0, 2.5, 0)), 1);
+        var curve = arcCurve(fromP.clone().add(new THREE.Vector3(0, siteTopOffset(v, inbound.attackerCityId, 6), 0)),
+          target.clone().add(new THREE.Vector3(0, siteTopOffset(v, c.me ? 'me' : c.id), 0)), 1);
         var line = dashedLine(curve, mode === 'missile' ? 0xffd97a : 0x7dd3fc, 0.9);
         group.add(line);
         var jets = [makeJet(), makeJet()];
@@ -1650,8 +1783,8 @@ function buildAttackLayer(v, pts){
     if (ret && ret.arriveAt > now && ret.attackerPosition){
       var homeP = posFromGame(v, ret.attackerPosition, 1.4);
       if (homeP){
-        var rcurve = arcCurve(target.clone().add(new THREE.Vector3(0, 2.5, 0)),
-          homeP.clone().add(new THREE.Vector3(0, 2.5, 0)), 1);
+        var rcurve = arcCurve(target.clone().add(new THREE.Vector3(0, siteTopOffset(v, c.me ? 'me' : c.id), 0)),
+          homeP.clone().add(new THREE.Vector3(0, siteTopOffset(v, ret.attackerCityId, 6), 0)), 1);
         var rline = dashedLine(rcurve, 0x86efac, 0.85);
         group.add(rline);
         var rjets = [makeJet(), makeJet()];
@@ -1674,7 +1807,7 @@ function buildAttackLayer(v, pts){
       var oP = posFromGame(v, c.originPosition, 1.2);
       if (oP){
         var bcurve = arcCurve(oP.clone().add(new THREE.Vector3(0, 3, 0)),
-          target.clone().add(new THREE.Vector3(0, 2.2, 0)), 0.8);
+          target.clone().add(new THREE.Vector3(0, siteTopOffset(v, c.me ? 'me' : c.id) * 0.7, 0)), 0.8);
         group.add(dashedLine(bcurve, 0xffd97a, 0.8));
         var bjets = [makeJet(), makeJet()];
         var btanks = [makeTank(), makeTank()];
@@ -1710,7 +1843,7 @@ function buildAttackLayer(v, pts){
     var target2 = cityGround(c.me ? 'me' : c.id);
     var homeP2 = posFromGame(v, ret2.attackerPosition, 1.4);
     if (!target2 || !homeP2) return;
-    var rc2 = arcCurve(target2.clone().add(new THREE.Vector3(0, 2.5, 0)), homeP2.clone().add(new THREE.Vector3(0, 2.5, 0)), 1);
+    var rc2 = arcCurve(target2.clone().add(new THREE.Vector3(0, siteTopOffset(v, c.me ? 'me' : c.id), 0)), homeP2.clone().add(new THREE.Vector3(0, siteTopOffset(v, ret2.attackerCityId, 6), 0)), 1);
     group.add(dashedLine(rc2, 0x86efac, 0.85));
     var rj3 = [makeJet(), makeJet()];
     rj3.forEach(function(x){ group.add(x); });
@@ -2000,8 +2133,12 @@ function doMapEffect(kind, targetId, missileType, opts){
   var scene = view.scene;
   var group = new THREE.Group();
   scene.add(group);
-  var toTop = to.clone().add(new THREE.Vector3(0, 2.2, 0));
-  var fromTop = from.clone().add(new THREE.Vector3(0, 2.5, 0));
+  var tSite = siteByKey(view, targetId);
+  var targetR = tSite ? tSite.R : 40;
+  var tOff = siteTopOffset(view, targetId);
+  var toTop = to.clone().add(new THREE.Vector3(0, tOff, 0));
+  var fromTop = from.clone().add(new THREE.Vector3(0, siteTopOffset(view, opts.attackerCityId, 6), 0));
+  var hitSpread = Math.max(6.8, targetR * 0.16);
   /* camera frames attacker + target */
   var mid = from.clone().add(to).multiplyScalar(0.5);
   var distBetween = from.distanceTo(to);
@@ -2029,7 +2166,7 @@ function doMapEffect(kind, targetId, missileType, opts){
   /* the burning cityscape is the loop's persistent particle fire (cityFireUntil) */
   var dirTo = to.clone().sub(from).setY(0).normalize();
   if (dirTo.lengthSq() < 0.01) dirTo.set(1, 0, 0);
-  var flankPos = to.clone().add(dirTo.clone().multiplyScalar(-42));
+  var flankPos = to.clone().add(dirTo.clone().multiplyScalar(-(targetR * 1.5 + 12)));
   flankPos.y = view.grid ? Math.max(heightAt(view.grid, flankPos.x, flankPos.z), 0.3) : to.y;
   var born = performance.now();
   var launchSnd = false, hitSnd = false, cityBoomDone = false;
@@ -2076,8 +2213,8 @@ function doMapEffect(kind, targetId, missileType, opts){
     /* jets sweep in, orbit the target bombing, then head home */
     jets.forEach(function(jj, ji){
       var lt3 = el - 0.5 - ji * 0.4;
-      var orbitR = 20 + ji * 5.2;
-      var orbitC = to.clone().add(new THREE.Vector3(0, 16 + ji * 3.2, 0));
+      var orbitR = Math.max(26, targetR * (0.55 + ji * 0.14));
+      var orbitC = to.clone().add(new THREE.Vector3(0, tOff + 10 + ji * 4.5, 0));
       var pos = null;
       if (lt3 >= 0 && lt3 < 1.8){
         var u3 = lt3 / 1.8;
@@ -2087,7 +2224,7 @@ function doMapEffect(kind, targetId, missileType, opts){
         pos = orbitC.clone().add(new THREE.Vector3(Math.cos(oa) * orbitR, Math.sin(oa * 2.1) * 0.7, Math.sin(oa) * orbitR));
         if ((lt3 % 0.9) < 0.06 && !jj.userData['bomb' + Math.floor(lt3)]){
           jj.userData['bomb' + Math.floor(lt3)] = true;
-          spawnExplosion(view, toTop.clone().add(new THREE.Vector3((ji - 1) * 6.8, -2, (ji % 2) * 6 - 3)), 1.7);
+          spawnExplosion(view, toTop.clone().add(new THREE.Vector3((ji - 1) * hitSpread, -2, (ji % 2) * hitSpread * 0.9 - hitSpread * 0.45)), 1.7);
           if (!hitSnd){ hitSnd = true; try { window.dispatchEvent(new CustomEvent('attack-hit-sound')); } catch (e3){} }
         }
       } else if (lt3 >= 5.4 && lt3 < 8.2){
@@ -2124,7 +2261,7 @@ function doMapEffect(kind, targetId, missileType, opts){
       if (lt4 > 3.6 && lt4 < 7.4 && (lt4 % 0.55) < 0.07){
         if (!tk2.userData['shot' + Math.floor(lt4 * 2)]){
           tk2.userData['shot' + Math.floor(lt4 * 2)] = true;
-          spawnExplosion(view, toTop.clone().add(new THREE.Vector3((ti - 1) * 7.2, -1.2, ti * 4.2 - 4.2)), 1.3);
+          spawnExplosion(view, toTop.clone().add(new THREE.Vector3((ti - 1) * hitSpread * 1.05, -1.2, ti * hitSpread * 0.62 - hitSpread * 0.62)), 1.3);
         }
       }
     });
@@ -2503,7 +2640,7 @@ window.ExternalWorld = {
   invalidate: function(){ if (view){ view.sig = ''; view._terrainKey = ''; } },
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-3', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-4', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };

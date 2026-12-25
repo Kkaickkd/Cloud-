@@ -238,7 +238,7 @@ function capitalTier(c){
   if ((c.warPowerApprox || 0) >= 25000) tier++;
   return clamp(tier, 0, 5);
 }
-function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 3.0; } /* x3: cities stay readable on the 16x continent */
+function capitalRadius(tier){ return (5.6 + clamp(tier, 0, 5) * 1.15) * 5.4; } /* x5.4: grand walled capitals that read as cities on the 9600 continent */
 
 var api = {
   GAME_W: GAME_W, GAME_H: GAME_H, WORLD_UNITS: WORLD_UNITS, HALF: HALF,

@@ -42,6 +42,14 @@ palace levels, attacks and bases are the same data, re-projected.
   targets on high quality) via cell-chunked `InstancedMesh` buckets with real
   frustum culling; cloud decks reduced to ten larger, higher planes; camera
   range 30–4600, fog 1900–8800 and the shadow frustum rescaled to match.
+  Grand capitals (v3.6.91): footprints raised to ×5.4 of builder units and
+  rebuilt as complete walled cities with the internal city's own technique
+  (canvas facade atlas + merged batches): battered crenellated curtain walls,
+  beacon wall towers, a grand south gate, a three-terrace palace with gold
+  trim, corner turrets, side wings and four lit minaret-beacons, a fountain
+  plaza and larger districts — in both near and far LOD (far now switches at
+  260). Attack staging (impact heights, jet orbits, tank flank) scales with
+  the target's radius. The internal city is untouched.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell
