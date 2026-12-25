@@ -128,6 +128,8 @@ ok('أشجار منظمة بثلث العدد القديم تقريبًا (هد�
 ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
 ok('لا أحجار متناثرة في الخريطة (الحجر عند الحجّارين فقط) وشجيرات مثبّتة', stats && stats.rocks === 0 && stats.bushes > 100);
 ok('مجموعات الحطّابين: 5 مجموعات شجر مظلي متلاصق عند الأطراف، كوخ واحد لكل مجموعة', stats && stats.lumberClusters === 5);
+ok('كهف كبير واحد في كل جبل من الجبال العشرة (CLUSTERS) ومناجم السهل 120', stats && stats.caves === 10 && stats.mines === 120);
+ok('كل معلم فوقه اسمه: ملصقات = كهوف+مناجم+آبار4+أكواخ5+حجّارون5+صيادون7+سوق1', stats && stats.landmarks === stats.caves + stats.mines + 22);
 
 /* view internals: terrain seams/capitals/proxies real */
 const view = global.ExternalWorld._viewForTest();

@@ -846,6 +846,29 @@ function buildDecorations(v, grid, group){
     return false;
   }
   function rotOff(ox, oz, rot){ var c = Math.cos(rot), sn = Math.sin(rot); return [ox * c + oz * sn, -ox * sn + oz * c]; }
+  /* landmark name labels (user, v3.6.101): EVERY landmark carries its name
+     written above it — بير / نجار / حجار / كهف / صياد / سوق / منجم. */
+  v._landmarkLabels = [];
+  function addLandmarkLabel(text, x, y, z, wdt){
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 104;
+    var g = cv.getContext('2d');
+    g.fillStyle = 'rgba(26,20,10,0.72)';
+    g.strokeStyle = 'rgba(255,211,77,0.9)'; g.lineWidth = 4;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(5, 5, 246, 94, 20); else g.rect(5, 5, 246, 94);
+    g.fill(); g.stroke();
+    g.fillStyle = '#fff3d6';
+    g.font = '700 52px Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 54);
+    var tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.position.set(x, y, z);
+    sp.scale.set(wdt, wdt * 104 / 256, 1);
+    group.add(sp);
+    v._landmarkLabels.push({ sp: sp, w: wdt, h: wdt * 104 / 256 });
+  }
   function hut(x, z, rot, w, d, h, wallCol, roofCol){
     var y0 = gy(x, z);
     b.box(x, y0 + h / 2, z, w, h, d, rot, wallCol);
@@ -854,41 +877,97 @@ function buildDecorations(v, grid, group){
     b.box(x + fx * (d / 2 + 15), y0 + h * 0.32, z + fz * (d / 2 + 15), w * 0.22, h * 0.62, 45, rot, '#2b241c');
   }
   var done, guard, x, z, ang, cl2, rad;
-  /* mines by the massifs: stone hut + timbered black mouth facing the mountain (660 = 44 x 15) */
+  /* MINES (user, v3.6.101): no longer stuck to the mountains — the
+     mountains stay clean. Mine sites now stand on flat lowland only
+     (open quarry-mines on the plains), each labelled منجم. */
   done = 0; guard = 0;
-  while (done < 660 && guard++ < 18000){
-    cl2 = WT.CLUSTERS[Math.floor(rng() * WT.CLUSTERS.length)];
-    ang = rng() * Math.PI * 2; rad = cl2.core * (1.12 + rng() * 0.75);
-    x = cl2.x + Math.cos(ang) * rad; z = cl2.z + Math.sin(ang) * rad;
+  var mineSpots = [];
+  while (done < 120 && guard++ < 60000){
+    x = (rng() * 2 - 1) * (HALF - 12000); z = (rng() * 2 - 1) * (HALF - 12000);
     if (Math.abs(x) > HALF - 5250 || Math.abs(z) > HALF - 5250) continue;
     var my = gy(x, z);
-    if (my < 40 || my > 41600 || nearCity(x, z, 1950)) continue;
-    if (slopeAt(grid, x, z) > 3.2) continue;
-    var rotIn = -Math.PI / 2 - ang; /* entrance faces the mountain */
+    if (my < 30 || my > 5000) continue;
+    var menv = envAt(grid, x, z);
+    if (menv.mountain > 0.05 || menv.lakeInf > 0.3) continue; /* flat lowland, never on a mountain */
+    if (slopeAt(grid, x, z) > 1.1 || nearCity(x, z, 5000)) continue;
+    var mfar = true;
+    for (var msi = 0; msi < mineSpots.length; msi++)
+      if (Math.hypot(mineSpots[msi][0] - x, mineSpots[msi][1] - z) < 7500) mfar = false;
+    if (!mfar) continue;
+    mineSpots.push([x, z]);
+    var rotIn = rng() * Math.PI * 2;
     hut(x, z, rotIn, 810, 630, 540, '#8a7f6d', '#5d4c36');
     var fx = Math.sin(rotIn), fz = Math.cos(rotIn), px = fz, pz = -fx;
     b.box(x + fx * 375, my + 240, z + fz * 375, 450, 480, 120, rotIn, '#0d0f12');
     b.box(x + fx * 420, my + 510, z + fz * 420, 570, 105, 90, rotIn, '#6b5136');
     b.box(x + fx * 420 + px * 270, my + 225, z + fz * 420 + pz * 270, 105, 450, 105, rotIn, '#6b5136');
     b.box(x + fx * 420 - px * 270, my + 225, z + fz * 420 - pz * 270, 105, 450, 105, rotIn, '#6b5136');
+    b.cone(x - fx * 700 + px * 650, my + 260, z - fz * 700 + pz * 650, 620, 520, '#9a8a74', rng() * 3); /* spoil heap */
+    addLandmarkLabel('منجم', x, my + 2800, z, 2900);
     done++;
   }
-  /* caves: dark mouths cut into the steep faces (450 = 30 x 15) */
-  done = 0; guard = 0;
-  while (done < 450 && guard++ < 18000){
-    cl2 = WT.CLUSTERS[Math.floor(rng() * WT.CLUSTERS.length)];
-    ang = rng() * Math.PI * 2; rad = cl2.core * (0.7 + rng() * 0.6);
-    x = cl2.x + Math.cos(ang) * rad; z = cl2.z + Math.sin(ang) * rad;
-    if (Math.abs(x) > HALF - 5250 || Math.abs(z) > HALF - 5250) continue;
-    var cy2 = gy(x, z);
-    if (cy2 < 800 || nearCity(x, z, 1950)) continue;
-    var cenv = envAt(grid, x, z);
-    if (cenv.mountain < 0.18 && slopeAt(grid, x, z) < 1.2) continue;
-    var rotO = Math.PI / 2 - ang; /* mouth faces outward */
-    b.box(x, cy2 + 330, z, 780, 960, 270, rotO, '#0b0d10');
-    b.box(x, cy2 + 840, z, 990, 150, 300, rotO, '#6f757c');
-    done++;
+  v._mineCount = done;
+  /* CAVES (user, v3.6.101): exactly ONE big cave in EVERY mountain (one per
+     massif in WT.CLUSTERS), its mouth facing downhill, with a wide dirt road
+     winding down from its threshold. Nothing else is attached to the
+     mountains any more — they stay clean. */
+  function bigCave(x, z, angOut){
+    var y0 = gy(x, z), rot = Math.PI / 2 - angOut;
+    var fx = Math.cos(angOut), fz = Math.sin(angOut);
+    b.box(x - fx * 350, y0 + 1150, z - fz * 350, 2500, 2300, 1000, rot, '#101216'); /* dark throat into the hill */
+    b.add(GEO.cyl, x + fx * 300, y0 + 1500, z + fz * 300, 1500, 800, '#07080a', [Math.PI / 2, rot, 0]); /* the great dark mouth */
+    b.box(x + fx * 200, y0 + 3080, z + fz * 200, 3350, 640, 850, rot, '#7d838a'); /* rocky brow */
+    var pL = rotOff(-1780, 300, rot), pR = rotOff(1780, 300, rot);
+    b.add(GEO.dode, x + pL[0], y0 + 1250, z + pL[1], 1550, 2650, 1550, '#6f757c', [0.2, angOut, 0.1]); /* side pillars */
+    b.add(GEO.dode, x + pR[0], y0 + 1150, z + pR[1], 1450, 2450, 1450, '#7d838a', [0.1, angOut * 2, 0.2]);
+    b.add(GEO.dode, x + fx * 1950 - fz * 950, y0 + 340, z + fz * 1950 + fx * 950, 1150, 780, 1050, '#8f959c', [0, angOut, 0.3]); /* fallen rocks */
+    b.add(GEO.dode, x + fx * 1600 + fz * 1150, y0 + 270, z + fz * 1600 - fx * 1150, 880, 620, 830, '#7d838a', [0.3, angOut, 0]);
+    var ay = gy(x + fx * 1700, z + fz * 1700);
+    b.box(x + fx * 1700, ay + 70, z + fz * 1700, 2900, 140, 2400, rot, '#a88a64'); /* packed-dirt apron at the threshold */
   }
+  function dirtRoad(x, z, angOut){
+    var fx = Math.cos(angOut), fz = Math.sin(angOut);
+    var px = x, pz = z, traveled = 0, step = 780;
+    while (traveled < 13000){
+      var gx2 = (gy(px + 900, pz) - gy(px - 900, pz)) / 1800;
+      var gz2 = (gy(px, pz + 900) - gy(px, pz - 900)) / 1800;
+      var dl = Math.hypot(gx2, gz2);
+      var dx2 = dl > 1e-4 ? -gx2 / dl : fx, dz2 = dl > 1e-4 ? -gz2 / dl : fz;
+      dx2 = dx2 * 0.65 + fx * 0.35; dz2 = dz2 * 0.65 + fz * 0.35;
+      var dl2 = Math.hypot(dx2, dz2) || 1; dx2 /= dl2; dz2 /= dl2;
+      px += dx2 * step; pz += dz2 * step; traveled += step;
+      if (Math.abs(px) > HALF - 1200 || Math.abs(pz) > HALF - 1200) break;
+      var ny = gy(px, pz);
+      if (ny < 26) break; /* the road ends at the water */
+      var rotR = Math.PI / 2 - Math.atan2(dz2, dx2);
+      var wdt = 1300 - Math.min(400, traveled * 0.025); /* a somewhat wide dirt road, easing narrower */
+      b.box(px, ny + 48, pz, wdt, 96, step + 280, rotR, (Math.floor(traveled / step) % 2) ? '#a88a64' : '#9c7f5c');
+      if (dl < 0.02 && traveled > 3200) break; /* flat land reached */
+    }
+  }
+  var caveCount = 0;
+  WT.CLUSTERS.forEach(function(cl9){
+    for (var att6 = 0; att6 < 3000; att6++){
+      var relax = att6 >= 800 ? (att6 >= 2000 ? 2 : 1) : 0; /* widen until every mountain yields its flank */
+      var ang9 = rng() * Math.PI * 2;
+      var rad9 = cl9.core * (0.85 + rng() * (relax === 2 ? 1.35 : 0.85));
+      var cx9 = cl9.x + Math.cos(ang9) * rad9, cz9 = cl9.z + Math.sin(ang9) * rad9;
+      if (Math.abs(cx9) > HALF - 9000 || Math.abs(cz9) > HALF - 9000) continue;
+      var cyy = gy(cx9, cz9);
+      var yMin = relax === 2 ? 700 : relax === 1 ? 1200 : 1600;
+      var yMax = relax === 2 ? 26000 : relax === 1 ? 19000 : 15000;
+      var mMin = relax === 2 ? 0.12 : relax === 1 ? 0.16 : 0.20;
+      if (cyy < yMin || cyy > yMax) continue;
+      if (envAt(grid, cx9, cz9).mountain < mMin) continue;
+      if (nearCity(cx9, cz9, 8000)) continue;
+      bigCave(cx9, cz9, ang9);
+      dirtRoad(cx9 + Math.cos(ang9) * 2400, cz9 + Math.sin(ang9) * 2400, ang9);
+      addLandmarkLabel('كهف', cx9 + Math.cos(ang9) * 700, cyy + 4600, cz9 + Math.sin(ang9) * 700, 3400);
+      caveCount++;
+      break;
+    }
+  });
+  v._caveCount = caveCount;
   /* WATER WELLS (user): exactly FOUR, five times the old size, spread
      one per quadrant of the continent. */
   function bigWell(x, z){
@@ -904,16 +983,17 @@ function buildDecorations(v, grid, group){
     b.add(GEO.cyl, x, wy + 2350, z, 170, 2100, 170, '#8a6a45', [0, wrot, Math.PI / 2]); /* winding drum */
     b.cyl(x, wy + 2050, z, 27, 850, '#a08458', true); /* rope */
     b.box(x, wy + 1580, z, 310, 340, 310, wrot, '#75593a'); /* bucket */
+    addLandmarkLabel('بير', x, wy + 5800, z, 3100);
   }
   [[1, -1], [-1, -1], [-1, 1], [1, 1]].forEach(function(quad){
     var placedW = false;
     for (var attW = 0; attW < 6000 && !placedW; attW++){
       var wx2 = quad[0] * rng() * (HALF - 9000), wz2 = quad[1] * rng() * (HALF - 9000);
       var wy2 = gy(wx2, wz2);
-      if (wy2 < 20 || wy2 > 20000) continue;
+      if (wy2 < 24 || wy2 > 4000) continue;
       var wenv = envAt(grid, wx2, wz2);
-      if (wenv.lakeInf > 0.35) continue; /* on land beside the water's edge of life, not in it */
-      if (nearCity(wx2, wz2, 6000) || slopeAt(grid, wx2, wz2) > 2.2) continue;
+      if (wenv.lakeInf > 0.35 || wenv.mountain > 0.05) continue; /* clean flat lowland — never stuck to a mountain */
+      if (nearCity(wx2, wz2, 6000) || slopeAt(grid, wx2, wz2) > 1.3) continue;
       bigWell(wx2, wz2);
       placedW = true;
     }
@@ -1011,7 +1091,9 @@ function buildDecorations(v, grid, group){
     function clusterOk(cx, cz, sparseOnly){
       var cy = gy(cx, cz);
       if (cy < 30 || cy > 9000) return false;
-      var bc = WT.classifyBiome(envAt(grid, cx, cz));
+      var envC = envAt(grid, cx, cz);
+      if (envC.mountain > 0.12) return false; /* clearings stay off the mountains */
+      var bc = WT.classifyBiome(envC);
       if (bc !== 'grassland' && bc !== 'savanna' && bc !== 'forest') return false;
       if (sparseOnly && bc === 'forest') return false; /* wide sparse clearings first */
       if (nearCity(cx, cz, 11000) || slopeAt(grid, cx, cz) > 1.6) return false;
@@ -1035,6 +1117,7 @@ function buildDecorations(v, grid, group){
         var ly3 = gy(lx3, lz3);
         if (ly3 < 24 || ly3 > 16000) return;
         logLodge(lx3, lz3, aL + Math.PI / 2 + (rng() - 0.5) * 0.5); /* the ONE lumberjack */
+        addLandmarkLabel('نجار', lx3, ly3 + 4500, lz3, 3100);
         doneL = true;
       });
       spots.push([cx, cz]);
@@ -1141,6 +1224,7 @@ function buildDecorations(v, grid, group){
       }
       if (fx2 === null || nearCity(fx2, fz2, 6000)) continue;
       fishermanHouse(fx2, fz2, Math.atan2(L.z - fz2, L.x - fx2));
+      addLandmarkLabel('صياد', fx2, 3700, fz2, 3100);
       placedF = true;
     }
   });
@@ -1161,6 +1245,7 @@ function buildDecorations(v, grid, group){
       }
       if (fxC === null || nearCity(fxC, fzC, 6000)) continue;
       fishermanHouse(fxC, fzC, Math.atan2(dirE[1], dirE[0]));
+      addLandmarkLabel('صياد', fxC, 3700, fzC, 3100);
       placedC = true;
     }
   });
@@ -1200,23 +1285,35 @@ function buildDecorations(v, grid, group){
       b.add(GEO.dode, x + co[0], gy(x + co[0], z + co[1]) + 90, z + co[1], 260, 170, 240, '#8f959c', [0, rng() * 3, 0]);
     }
   }
-  /* exactly FIVE stonecutters: one HUGE boulder each, standing clear of the shed */
-  [0, 2, 4, 6, 8].forEach(function(ci, idx){
-    var cl3 = WT.CLUSTERS[ci];
-    var a3 = idx * 1.93 + 0.7;
-    var bx3 = clamp(cl3.x + Math.cos(a3) * cl3.core * 1.55, -(HALF - 12000), HALF - 12000);
-    var bz3 = clamp(cl3.z + Math.sin(a3) * cl3.core * 1.55, -(HALF - 12000), HALF - 12000);
-    var by3 = gy(bx3, bz3);
-    /* the great stone itself (x3 of the old boulder) with a fallen chunk at its foot */
-    b.add(GEO.dode, bx3, by3 + 2280, bz3, 6975, 5175, 6300, '#8f959c', [rng() * 0.5, rng() * 3, rng() * 0.5]);
-    b.add(GEO.dode, bx3 + 4950, by3 + 800, bz3 + 2700, 2790, 2070, 2520, '#7d838a', [0, rng() * 3, 0]);
-    b.box(bx3 + rotOff(-2700, 4050, a3)[0], by3 + 640, bz3 + rotOff(-2700, 4050, a3)[1], 1320, 1280, 1530, a3, '#a7adb4'); /* a cut face already squared off it */
+  /* exactly FIVE stonecutters (user, v3.6.101): on flat lowland clear of the
+     mountains, one HUGE boulder each standing clear of his shelter */
+  var stoneSpots = [];
+  for (var placedStone = 0, guardStone = 0; placedStone < 5 && guardStone++ < 200000;){
+    var sxB = (rng() * 2 - 1) * (HALF - 20000), szB = (rng() * 2 - 1) * (HALF - 20000);
+    var syB = gy(sxB, szB);
+    if (syB < 30 || syB > 7000) continue;
+    var seB = envAt(grid, sxB, szB);
+    if (seB.mountain > 0.08 || seB.lakeInf > 0.3) continue; /* clean plains stone, never on a mountain */
+    if (nearCity(sxB, szB, 12000) || slopeAt(grid, sxB, szB) > 1.8) continue;
+    var farB = true;
+    for (var ssi = 0; ssi < stoneSpots.length; ssi++)
+      if (Math.hypot(stoneSpots[ssi][0] - sxB, stoneSpots[ssi][1] - szB) < 60000) farB = false;
+    if (!farB) continue;
+    stoneSpots.push([sxB, szB]);
+    var a3 = rng() * Math.PI * 2;
+    /* the great stone itself with a fallen chunk at its foot */
+    b.add(GEO.dode, sxB, syB + 2280, szB, 6975, 5175, 6300, '#8f959c', [rng() * 0.5, rng() * 3, rng() * 0.5]);
+    b.add(GEO.dode, sxB + Math.cos(a3) * 4950, syB + 800, szB + Math.sin(a3) * 4950, 2790, 2070, 2520, '#7d838a', [0, rng() * 3, 0]);
+    b.box(sxB + rotOff(-2700, 4050, a3)[0], syB + 640, szB + rotOff(-2700, 4050, a3)[1], 1320, 1280, 1530, a3, '#a7adb4'); /* a cut face already squared off it */
     /* his shelter stands CLEAR of the stone (~8000 away — never glued to it) */
     var so = rotOff(7600, 2600, a3), so2 = rotOff(-8000, -2800, a3);
-    var sx9 = bx3 + so[0], sz9 = bz3 + so[1];
-    if (nearCity(sx9, sz9, 6000) || Math.abs(sx9) > HALF - 6000 || Math.abs(sz9) > HALF - 6000){ sx9 = bx3 + so2[0]; sz9 = bz3 + so2[1]; }
-    stonecutterSite(clamp(sx9, -(HALF - 6000), HALF - 6000), clamp(sz9, -(HALF - 6000), HALF - 6000), rng() * Math.PI);
-  });
+    var sx9 = sxB + so[0], sz9 = szB + so[1];
+    if (nearCity(sx9, sz9, 6000) || Math.abs(sx9) > HALF - 6000 || Math.abs(sz9) > HALF - 6000){ sx9 = sxB + so2[0]; sz9 = szB + so2[1]; }
+    sx9 = clamp(sx9, -(HALF - 6000), HALF - 6000); sz9 = clamp(sz9, -(HALF - 6000), HALF - 6000);
+    stonecutterSite(sx9, sz9, rng() * Math.PI);
+    addLandmarkLabel('حجار', sxB, syB + 7600, szB, 3200);
+    placedStone++;
+  }
   /* THE OLD MARKET (user): exactly one, at the south edge of the map —
      a ring of plaster shop-buildings around a plaza, canopy stalls with
      goods, a gate arch and a central fountain. */
@@ -1291,6 +1388,7 @@ function buildDecorations(v, grid, group){
       var mz8 = HALF - (14000 + rng() * 26000);
       var my8 = gy(mx8, mz8);
       if (my8 < 40 || my8 > 9000) continue;
+      if (envAt(grid, mx8, mz8).mountain > 0.10) continue; /* market on clean flat lowland */
       if (nearCity(mx8, mz8, 12000) || slopeAt(grid, mx8, mz8) > 1.1) continue;
       var cornersOk = true;
       for (var cn8 = 0; cn8 < 4; cn8++){
@@ -1299,6 +1397,7 @@ function buildDecorations(v, grid, group){
       }
       if (!cornersOk) continue;
       oldMarket(mx8, mz8, rng() * Math.PI * 2);
+      addLandmarkLabel('السوق', mx8, gy(mx8, mz8) + 6500, mz8, 3700);
       placedM = true;
     }
   })();
@@ -3305,10 +3404,11 @@ function startLoop(v){
         v.sun.target.position.set(stx, 0, stz);
         v.sun.position.set(stx + SUN_DIR.x * 39000, SUN_DIR.y * 39000, stz + SUN_DIR.z * 39000);
       }
-      /* city labels keep a readable screen size at every zoom */
-      if (v._labels && v._labels.length){
+      /* city + landmark labels keep a readable screen size at every zoom */
+      if ((v._labels && v._labels.length) || (v._landmarkLabels && v._landmarkLabels.length)){
         var lk = clamp(v.rig.dist / 49500, 0.5, 3.2); /* readable-size band x15 */
-        v._labels.forEach(function(L){ L.sp.scale.set(L.w * lk, L.h * lk, 1); });
+        if (v._labels) v._labels.forEach(function(L){ L.sp.scale.set(L.w * lk, L.h * lk, 1); });
+        if (v._landmarkLabels) v._landmarkLabels.forEach(function(L){ L.sp.scale.set(L.w * lk, L.h * lk, 1); });
       }
       /* clouds drift east across the whole continent */
       if (v.clouds){
@@ -3448,9 +3548,11 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-12', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-13', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       lumberClusters: view._stats.lumberClusters || 0,
+      caves: view._caveCount || 0, mines: view._mineCount || 0,
+      landmarks: (view._landmarkLabels || []).length,
       rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };

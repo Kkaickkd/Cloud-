@@ -191,6 +191,20 @@ palace levels, attacks and bases are the same data, re-projected.
   re-grounding — the user will refine it himself. Only world-distance
   literals carry the x15 continent scale so the old rig fits the 432000
   world. External checks now 42 (glide asserts replace the instant-stop ones).
+- One great cave per mountain, clean mountains, named landmarks
+  (v3.6.101, user): WT.CLUSTERS has 10 massifs; each gets exactly ONE big
+  cave (3000-wide dark mouth, rocky brow/pillars, fallen threshold rocks)
+  on its flank facing downhill, with a wide dirt road (~1300 wide, tapering)
+  winding down the descent gradient from the threshold (stats.caves === 10).
+  Mountains stay clean: the 660 massif mines are gone — 120 quarry-mines now
+  stand on flat lowland only (mountain < 0.05); the 5 stonecutters moved off
+  the flanks to clean plains stones; wells require flat lowland (mountain
+  < 0.05, y < 4000); lumberjack clearings and the market also reject
+  mountain ground. Every landmark carries its name written above it as a
+  zoom-scaled sprite: بير wells, نجار lodges, حجار stonecutters, كهف caves,
+  صياد fishermen (lakes + coasts), السوق market, منجم mines
+  (stats.landmarks === caves + mines + 22 = 152). External checks now 44.
+
 
 
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
