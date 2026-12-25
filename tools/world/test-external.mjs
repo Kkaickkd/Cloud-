@@ -148,8 +148,9 @@ let decorMesh = null;
 view.terrainGroup.traverse(o => { if (o.name === 'decorations') decorMesh = o; });
 ok('زخارف بصرية (مناجم/كهوف/آبار/أكواخ) مثبّتة', !!decorMesh && decorMesh.geometry.attributes.position.count > 2000);
 ok('ملصقات الاسم والقوة: مدينتك دائمًا + المدينة المختارة فقط', view._labels.length === 2);
+ok('أضواء أرضية حقيقية تُسند لأقرب العواصم ليلًا (توهج على الأرض حولها)', view.nightPool && view.nightPool.length >= 2);
 const dn = global.ExternalWorld.dayNightAt;
-ok('دورة ليل/نهار: ليل قصير كامل في منتصفه ونهار صافٍ في أول الدورة', dn(230).night > 0.9 && dn(60).night < 0.05 && dn(199).dusk > 0.8 && dn(280).night < 0.05);
+ok('دورة ليل/نهار 720ث: ليل طويل كامل منتصفه والنهار ممتد، وغروب/شروق واضحان', dn(500).night > 0.9 && dn(60).night < 0.05 && dn(330).dusk > 0.8 && dn(700).night < 0.05 && dn(700).dusk > 0.4);
 /* capital geometry: merged batches built (near LOD objects exist) */
 let lodNear = 0, meshCount = 0, capitalVerts = 0;
 view.capitalGroup.traverse(o => { if (o.isLOD) lodNear++; if (o.isMesh && o.geometry && o.geometry.attributes.position){ meshCount++; capitalVerts += o.geometry.attributes.position.count; } });

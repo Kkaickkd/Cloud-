@@ -889,25 +889,35 @@ function buildDecorations(v, grid, group){
     b.box(x, cy2 + 840, z, 990, 150, 300, rotO, '#6f757c');
     done++;
   }
-  /* wells by every lake shore (oasis wells included) (840 = 56 x 15) */
-  done = 0; guard = 0;
-  while (done < 840 && guard++ < 21000){
-    var L = WT.LAKES[Math.floor(rng() * WT.LAKES.length)];
-    ang = rng() * Math.PI * 2; rad = L.r * (1.08 + rng() * 0.4);
-    x = L.x + Math.cos(ang) * rad; z = L.z + Math.sin(ang) * rad;
-    if (Math.abs(x) > HALF - 5250 || Math.abs(z) > HALF - 5250) continue;
-    var wy = gy(x, z);
-    if (wy < 10 || wy > 41600 || nearCity(x, z, 1950)) continue;
-    var wrot = rng() * Math.PI;
-    b.cyl(x, wy + 150, z, 225, 300, '#9aa0a6', true);
-    b.cyl(x, wy + 285, z, 165, 45, '#1d2b36', true);
-    [[-210, 0], [210, 0]].forEach(function(o){
+  /* WATER WELLS (user): exactly FOUR, five times the old size, spread
+     one per quadrant of the continent. */
+  function bigWell(x, z){
+    var wy = gy(x, z), wrot = rng() * Math.PI;
+    b.cyl(x, wy + 750, z, 1125, 1500, '#9aa0a6', true); /* stone ring, x5 */
+    b.cyl(x, wy + 1425, z, 825, 225, '#1d2b36', true); /* dark water mouth */
+    b.cyl(x, wy + 1535, z, 865, 45, '#7d838a', true); /* rim */
+    [[-1050, 0], [1050, 0]].forEach(function(o){
       var p = rotOff(o[0], o[1], wrot);
-      b.box(x + p[0], wy + 225, z + p[1], 75, 450, 75, wrot, '#6b5136');
+      b.box(x + p[0], wy + 1125, z + p[1], 375, 2250, 375, wrot, '#6b5136');
     });
-    b.prism(x, wy + 510, z, 630, 240, 480, '#6b5136', wrot);
-    done++;
+    b.prism(x, wy + 2550, z, 3150, 1200, 2400, '#6b5136', wrot); /* roof */
+    b.add(GEO.cyl, x, wy + 2350, z, 170, 2100, 170, '#8a6a45', [0, wrot, Math.PI / 2]); /* winding drum */
+    b.cyl(x, wy + 2050, z, 27, 850, '#a08458', true); /* rope */
+    b.box(x, wy + 1580, z, 310, 340, 310, wrot, '#75593a'); /* bucket */
   }
+  [[1, -1], [-1, -1], [-1, 1], [1, 1]].forEach(function(quad){
+    var placedW = false;
+    for (var attW = 0; attW < 6000 && !placedW; attW++){
+      var wx2 = quad[0] * rng() * (HALF - 9000), wz2 = quad[1] * rng() * (HALF - 9000);
+      var wy2 = gy(wx2, wz2);
+      if (wy2 < 20 || wy2 > 20000) continue;
+      var wenv = envAt(grid, wx2, wz2);
+      if (wenv.lakeInf > 0.35) continue; /* on land beside the water's edge of life, not in it */
+      if (nearCity(wx2, wz2, 6000) || slopeAt(grid, wx2, wz2) > 2.2) continue;
+      bigWell(wx2, wz2);
+      placedW = true;
+    }
+  });
   /* ===== profession buildings (user): five each, distinct shapes, x3 size ===== */
   /* LUMBERJACK log lodge: walls of stacked horizontal logs, steep roof,
      chimney, porch, log pile, sawbuck, and the axe stuck in its stump. */
@@ -1091,6 +1101,26 @@ function buildDecorations(v, grid, group){
     }
   });
 
+  /* SEA-COAST fishermen (from the earlier request: fishermen on the
+     lakes AND on the map edges): two more stilt houses where the land
+     meets the sea, east and south coasts, facing the open water. */
+  [[1, 0], [0, 1]].forEach(function(dirE){
+    var placedC = false;
+    for (var attC = 0; attC < 400 && !placedC; attC++){
+      var alongC = (rng() * 2 - 1) * (HALF - 20000);
+      var sxC = dirE[0] ? HALF - 65000 : alongC;
+      var szC = dirE[1] ? HALF - 65000 : alongC;
+      var fxC = null, fzC = null;
+      for (var stC = 0; stC < 60; stC++){
+        var pxC = sxC + dirE[0] * stC * 1100, pzC = szC + dirE[1] * stC * 1100, pyC = gy(pxC, pzC);
+        if (pyC > -90 && pyC < 720){ fxC = pxC; fzC = pzC; break; }
+      }
+      if (fxC === null || nearCity(fxC, fzC, 6000)) continue;
+      fishermanHouse(fxC, fzC, Math.atan2(dirE[1], dirE[0]));
+      placedC = true;
+    }
+  });
+
   /* STONECUTTER shelter (x3): open timber shelter, work slab with hammer and
      chisel laid out, stacks of cut stone — beside his one huge boulder. */
   function stonecutterSite(x, z, rot){
@@ -1143,6 +1173,91 @@ function buildDecorations(v, grid, group){
     if (nearCity(sx9, sz9, 6000) || Math.abs(sx9) > HALF - 6000 || Math.abs(sz9) > HALF - 6000){ sx9 = bx3 + so2[0]; sz9 = bz3 + so2[1]; }
     stonecutterSite(clamp(sx9, -(HALF - 6000), HALF - 6000), clamp(sz9, -(HALF - 6000), HALF - 6000), rng() * Math.PI);
   });
+  /* THE OLD MARKET (user): exactly one, at the south edge of the map —
+     a ring of plaster shop-buildings around a plaza, canopy stalls with
+     goods, a gate arch and a central fountain. */
+  function oldMarket(cx, cz, rotM){
+    var plaster = ['#d9c49a', '#cbb693', '#e2d3ac', '#bfae8e'];
+    var awnings = ['#a34a3a', '#3f6b5a', '#b8862f', '#5a4a7d'];
+    var py0 = gy(cx, cz);
+    b.cyl(cx, py0 + 30, cz, 5400, 130, '#b8a888', true); /* plaza */
+    var shopN = 8;
+    for (var si6 = 0; si6 < shopN; si6++){
+      var sa6 = (si6 / shopN) * Math.PI * 2 + rotM;
+      var sx6 = cx + Math.cos(sa6) * 6200, sz6 = cz + Math.sin(sa6) * 6200;
+      var sy6 = gy(sx6, sz6);
+      var srotY = Math.atan2(-Math.cos(sa6), -Math.sin(sa6)); /* front (+Z local) faces the plaza */
+      var sW = 1900 + (si6 % 3) * 260, sD = 1500, sH = 1250 + (si6 % 4) * 330;
+      b.box(sx6, sy6 + sH / 2, sz6, sW, sH, sD, srotY, plaster[si6 % plaster.length]);
+      b.box(sx6, sy6 + sH + 70, sz6, sW + 240, 150, sD + 240, srotY, '#8a7a5c'); /* parapet slab */
+      if (si6 % 2 === 0) b.prism(sx6, sy6 + sH + 430, sz6, sW * 0.7, 520, sD * 0.7, '#8a5a40', srotY);
+      var awO = rotOff(0, sD / 2 + 330, srotY);
+      b.prism(sx6 + awO[0], sy6 + sH * 0.62, sz6 + awO[1], sW * 0.92, 240, 780, awnings[si6 % 4], srotY); /* shopfront awning */
+      var dO2 = rotOff(0, sD / 2 + 14, srotY);
+      b.box(sx6 + dO2[0], sy6 + 430, sz6 + dO2[1], 380, 820, 30, srotY, '#332619'); /* door */
+      var wO2 = rotOff(-sW * 0.28, sD / 2 + 14, srotY);
+      b.box(sx6 + wO2[0], sy6 + sH * 0.62, sz6 + wO2[1], 320, 320, 30, srotY, '#ffd97a'); /* lit window */
+      var gO = rotOff(sW * 0.3, sD / 2 + 430, srotY);
+      b.box(sx6 + gO[0], sy6 + 210, sz6 + gO[1], 420, 420, 420, srotY, '#96754e'); /* crate */
+      var gO2 = rotOff(sW * 0.3 + 430, sD / 2 + 380, srotY);
+      b.cyl(sx6 + gO2[0], sy6 + 260, sz6 + gO2[1], 190, 520, '#75593a', true); /* barrel */
+    }
+    /* canopy stalls with goods, in two loose rows */
+    [[-2600, -1400], [-2600, 1400], [2600, -1400], [2600, 1400], [0, -2700], [0, 2900]].forEach(function(sp2, sti){
+      var so = rotOff(sp2[0], sp2[1], rotM);
+      var stx2 = cx + so[0], stz2 = cz + so[1], sty2 = gy(stx2, stz2);
+      var stRot = rotM + (sti % 3) * 0.4;
+      [[-620, -420], [620, -420], [-620, 420], [620, 420]].forEach(function(po){
+        var po2 = rotOff(po[0], po[1], stRot);
+        b.cyl(stx2 + po2[0], sty2 + 520, stz2 + po2[1], 70, 1040, '#6b5136', true);
+      });
+      b.prism(stx2, sty2 + 1180, stz2, 1750, 420, 1250, awnings[sti % 4], stRot); /* canopy */
+      b.box(stx2, sty2 + 430, stz2, 1500, 180, 900, stRot, '#8a6a45'); /* counter */
+      for (var gi2 = 0; gi2 < 5; gi2++){
+        var goff = rotOff(-520 + gi2 * 260, (gi2 % 2 ? 180 : -180), stRot);
+        b.ball(stx2 + goff[0], sty2 + 600, stz2 + goff[1], 105, 1, ['#e8643c', '#f2c14e', '#7db33f', '#c23b5a', '#f5f0e6'][(gi2 + sti) % 5]);
+      }
+      var jo = rotOff(720, 380, stRot);
+      b.cyl(stx2 + jo[0], sty2 + 300, stz2 + jo[1], 150, 600, '#a56a3a', true); /* jar */
+    });
+    /* entrance gate arch */
+    [-1, 1].forEach(function(sg7){
+      var go3 = rotOff(sg7 * 1500, 6600, rotM);
+      var gx7 = cx + go3[0], gz7 = cz + go3[1];
+      b.cyl(gx7, gy(gx7, gz7) + 1250, gz7, 280, 2500, '#cbb693', true);
+      b.ball(gx7, gy(gx7, gz7) + 2620, gz7, 150, 1, '#ffd97a');
+    });
+    var gC = rotOff(0, 6600, rotM);
+    b.box(cx + gC[0], py0 + 2450, cz + gC[1], 3400, 420, 520, rotM, '#8a7a5c');
+    /* central fountain */
+    b.cyl(cx, py0 + 240, cz, 950, 480, '#9aa0a6', true);
+    b.cyl(cx, py0 + 520, cz, 700, 80, '#5fb2d9', true);
+    b.cyl(cx, py0 + 760, cz, 140, 560, '#8f959c', true);
+    b.ball(cx, py0 + 1100, cz, 170, 1, '#5fb2d9');
+    /* rolled carpets stacked by the stalls */
+    for (var ci7 = 0; ci7 < 6; ci7++){
+      var co7 = rotOff(-3400 + (ci7 % 3) * 620, 3300 + Math.floor(ci7 / 3) * 560, rotM);
+      b.box(cx + co7[0], gy(cx + co7[0], cz + co7[1]) + 140, cz + co7[1], 540, 280, 420, rotM + ci7 * 0.2, ['#a34a3a', '#5a4a7d', '#3f6b5a'][ci7 % 3]);
+    }
+  }
+  (function(){ /* exactly ONE old market, at the south edge, on flat ground */
+    var placedM = false;
+    for (var attM = 0; attM < 6000 && !placedM; attM++){
+      var mx8 = (rng() * 2 - 1) * (HALF - 30000);
+      var mz8 = HALF - (14000 + rng() * 26000);
+      var my8 = gy(mx8, mz8);
+      if (my8 < 40 || my8 > 9000) continue;
+      if (nearCity(mx8, mz8, 12000) || slopeAt(grid, mx8, mz8) > 1.1) continue;
+      var cornersOk = true;
+      for (var cn8 = 0; cn8 < 4; cn8++){
+        var ca8 = cn8 * Math.PI / 2 + 0.78;
+        if (Math.abs(gy(mx8 + Math.cos(ca8) * 7600, mz8 + Math.sin(ca8) * 7600) - my8) > 900) cornersOk = false;
+      }
+      if (!cornersOk) continue;
+      oldMarket(mx8, mz8, rng() * Math.PI * 2);
+      placedM = true;
+    }
+  })();
   var mesh = b.build(MAT.vc);
   mesh.name = 'decorations';
   group.add(mesh);
@@ -2355,16 +2470,18 @@ var SUN_DIR = new THREE.Vector3(180, 260, 120).normalize();
 var SUN_DAY_DIR = SUN_DIR.clone();
 var MOON_DIR = new THREE.Vector3(-0.38, 0.72, -0.42).normalize();
 var DUSK_DIR = new THREE.Vector3(-0.85, 0.16, 0.25).normalize();
-/* Day/night cycle (user): day -> sunset -> SHORT night -> sunrise -> day.
-   300s total; the night proper is ~45s so it never bothers anyone, and the
-   moon stays bright enough to read cities, mountains and walls clearly. */
-var DN_CYCLE = 300;
+/* Day/night cycle (user, v3.6.99): day -> sunset -> LONG night -> sunrise
+   -> day. Night is now as long as the day (he loves it), and the day itself
+   is stretched far beyond the old short cycle. 720s total: day plateau
+   ~300s, night plateau ~260s, with sunset/sunrise glows between. The bright
+   moon keeps cities, mountains and walls clearly readable all night. */
+var DN_CYCLE = 720;
 function dayNightAt(tSec){
   var ph = ((tSec % DN_CYCLE) + DN_CYCLE) % DN_CYCLE;
-  var night = smoothstep(200, 218, ph) * (1 - smoothstep(245, 263, ph));
+  var night = smoothstep(340, 380, ph) * (1 - smoothstep(640, 680, ph));
   var dusk = Math.max(
-    smoothstep(178, 200, ph) * (1 - smoothstep(200, 218, ph)),
-    smoothstep(245, 263, ph) * (1 - smoothstep(263, 285, ph)));
+    smoothstep(300, 340, ph) * (1 - smoothstep(340, 380, ph)),
+    smoothstep(640, 680, ph) * (1 - smoothstep(680, 720, ph)));
   return { night: night, dusk: dusk, phase: ph };
 }
 var _dnCol = new THREE.Color(), _dnDir = new THREE.Vector3();
@@ -2402,6 +2519,7 @@ function applyDayNight(v, nowMs){
   }
   if (v.cloudMats) v.cloudMats.forEach(function(m){ m.opacity = lerp(0.72, 0.30, night); });
   if (MAT.cityLights) MAT.cityLights.opacity = lerp(0.16, 0.95, night); /* every city's lights wake up after dark */
+  v._nightFrac = night; /* drives the real ground-glow point lights below */
   return dn;
 }
 var CAM_MIN = 1350, CAM_MAX = 207000; /* strategy zoom range on the 432000-wide continent */
@@ -2952,9 +3070,19 @@ function mountMap(el, pts, px, py, opts){
         clouds.add(cm);
       }
       scene.add(clouds);
+      /* REAL city glow on the ground (user): a pool of point lights that the
+         loop assigns to the capitals nearest the camera after dark, so their
+         light spills onto the surrounding land instead of only glowing. */
+      var nightPool = [];
+      var nightCount = qualityLevel() === 'high' ? 6 : qualityLevel() === 'medium' ? 4 : 2;
+      for (var nlI = 0; nlI < nightCount; nlI++){
+        var npl = new THREE.PointLight(0xffc46b, 0, 0, 2);
+        scene.add(npl);
+        nightPool.push(npl);
+      }
       view = {
         el: el, holder: holder, renderer: renderer, scene: scene, camera: camera,
-        clouds: clouds, cloudMats: cloudMats, hemi: hemi, sky: sky, sun: sun, effects: [], cityFireUntil: {}, sig: '', _terrainKey: '',
+        clouds: clouds, cloudMats: cloudMats, hemi: hemi, sky: sky, sun: sun, nightPool: nightPool, effects: [], cityFireUntil: {}, sig: '', _terrainKey: '',
         cityPos: {}, cityProxies: [], terrainMeshes: [], _pulseRings: [],
         onSelect: null, onOwn: null, onPickPoint: null, onEmptyPoint: null,
         pickMode: false, tapHighlight: null,
@@ -3071,6 +3199,32 @@ function startLoop(v){
     try {
       rigApply(v, dt);
       applyDayNight(v, now);
+      /* assign the glow pool to the nearest capitals (rechecked periodically) */
+      if (v.nightPool){
+        if (v._nightFrac > 0.02 && v.citySites){
+          v._nightTick = (v._nightTick || 0) + 1;
+          if (v._nightTick % 20 === 0){
+            var nearSites = [];
+            for (var sk9 in v.citySites){
+              var st9 = v.citySites[sk9];
+              var ddx9 = st9.gx - v.rig.tx, ddz9 = st9.gz - v.rig.tz;
+              nearSites.push({ s: st9, d2: ddx9 * ddx9 + ddz9 * ddz9 });
+            }
+            nearSites.sort(function(a9, b9){ return a9.d2 - b9.d2; });
+            for (var ni9 = 0; ni9 < v.nightPool.length; ni9++){
+              var pl9 = v.nightPool[ni9];
+              if (ni9 < nearSites.length){
+                var ns9 = nearSites[ni9].s;
+                pl9.position.set(ns9.gx, ns9.hs + ns9.R * 0.38, ns9.gz);
+                pl9.distance = ns9.R * 6.5;
+                pl9.intensity = v._nightFrac * ns9.R * ns9.R * 1.15; /* readable pool at ~1 city radius */
+              } else pl9.intensity = 0;
+            }
+          }
+        } else {
+          for (var ni8 = 0; ni8 < v.nightPool.length; ni8++) v.nightPool[ni8].intensity = 0;
+        }
+      }
       if (v._pressRing){
         var pk2 = clamp01((performance.now() - v._pressRing.born) / 600);
         var pr2 = 9 + pk2 * 48;
@@ -3108,11 +3262,8 @@ function startLoop(v){
         });
       }
       try { if (!v.fx) initFx(v); updateFx(v, dt, t); } catch (fxe) { /* fx must never kill the loop */ }
-      /* capital pulses */
-      if (v._pulseRings) v._pulseRings.forEach(function(rg3){
-        var ps = 1 + Math.sin(t * 3.2) * 0.05;
-        rg3.scale.set(ps, ps, 1);
-      });
+      /* selected-city gold ring stays STATIC (user: no pulsing yellow
+         circle anywhere — selection is shown by the ring + its label) */
       /* tap highlight lifetime: one second then fade (migrated behaviour) */
       if (v.highlightGroup && v.tapHighlight){
         var age = (performance.now() - (v._highlightBorn || 0)) / 1000;
@@ -3241,7 +3392,7 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-10', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-11', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,

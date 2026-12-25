@@ -162,6 +162,25 @@ palace levels, attacks and bases are the same data, re-projected.
   easing integrator substepped at a fixed 120 Hz so motion is equally smooth
   at any display refresh. Stub asserts now also pin the instant stop on
   release. (40 external checks.)
+- Long night = long day, ground-glow cities, four great wells, one old
+  market, coast fishermen (v3.6.99): the cycle is now 720s — day plateau
+  ~300s (stretched far beyond the old cycle), sunset, night plateau ~260s
+  (night as long as day, per the user, who loves it), sunrise. City lights
+  now truly illuminate their surroundings: a pool of real PointLights is
+  assigned to the capitals nearest the camera after dark (6/4/2 by quality),
+  so warm light spills across the land around every lit city. Wells are now
+  exactly FOUR (x5 size — 2250-wide stone rings with winding drum, rope and
+  bucket under a timber roof), one per continent quadrant. One old market
+  (exactly one) sits at the south edge on flat ground: plaza ringed by eight
+  plaster shops with awnings, six goods stalls, a gate arch, central
+  fountain and carpet stacks. The earlier request's map-edge fishermen are
+  also honoured: two more stilt houses on the east/south sea coasts facing
+  the open water (five lake houses stay). Everything else from the quoted
+  request was already in: anti-tremble camera, x4->x20 peaks, x2->x15 cities,
+  bright moon, trees at a third with ring/grove/palm/frost layout, mines,
+  caves, lumberjack/woodcutter/stonecutter sheds (no people), desert oasis
+  palms, no phantom pulse, own-always/selected-only name+power labels.
+
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell
