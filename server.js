@@ -2044,7 +2044,7 @@ function signBackup(payload){
 }
 route('GET','/api/backup/snapshot', async (req,res)=>{
   const {u,city}=myCity(req);
-  sendJson(res,200,{token:signBackup(backupPayload(u,city)),issuedAt:now()});
+  sendJson(res,200,{backupToken:signBackup(backupPayload(u,city)),issuedAt:now()});
 });
 route('POST','/api/backup/restore', async (req,res)=>{
   const {u,city}=myCity(req); const body=await readBody(req);
@@ -6741,11 +6741,12 @@ const server = http.createServer(async (req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://localhost');
-    if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout','/api/city','/api/events'].includes(url.pathname)){
+    if(AUTH_DEBUG&&(url.pathname.startsWith('/api/messages')||url.pathname.startsWith('/api/conversations')||['/api/login','/api/register','/api/session/resume','/api/me','/api/logout','/api/city','/api/events','/api/session/exit','/api/session/status'].includes(url.pathname))){
       const h=req.headers;
+      const _tk=sessionToken(req); const _tid=_tk?sha256(_tk).slice(0,8):'-'; const _ts=new Date().toISOString().slice(11,19);
       const cnames=String(h.cookie||'').split(';').map(s=>s.split('=')[0].trim()).filter(Boolean).join(',');
-      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'qtoken='+(String(req.url||'').includes('token=')?'YES':'-'),'ua='+String(h['user-agent']||'').slice(0,45),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
-      res.on('finish',()=>console.log('[authdebug] ->',req.method,url.pathname,res.statusCode));
+      console.log('[authdebug]',_ts,req.method,url.pathname,'tok='+_tid,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'authz='+(h.authorization?'Bearer':'-'),'qtoken='+(String(req.url||'').includes('token=')?'YES':'-'),'ua='+String(h['user-agent']||'').slice(0,45),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
+      res.on('finish',()=>console.log('[authdebug] ->',_ts,req.method,url.pathname,res.statusCode,'tok='+_tid));
     }
     if(req.method==='POST'&&req.headers.origin){
       try{

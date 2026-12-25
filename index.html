@@ -1979,7 +1979,8 @@ async function api(path,opts={}){
     err.code='network_timeout';throw err;}
   clearTimeout(timer);
   const data=await r.json().catch(()=>({}));
-  if(data&&typeof data.token==='string'&&data.token)_setTok(data.token);
+  /* توكن الجلسة يُلتقط من ردود المصادقة فقط؛ أي حقل token آخر (كالنسخ الاحتياطي) لا يلمس الجلسة أبدًا */
+  if(data&&typeof data.token==='string'&&data.token&&/^\/(api\/(login|register|setup-owner|session\/resume))(\?|$)/.test(path))_setTok(data.token);
   if(!r.ok){const e=new Error(errText(data));e.code=data.code;e.params=data.params;throw e;}
   return data;
 }
@@ -2169,7 +2170,7 @@ async function saveDeviceBackup(force){
   if(!enteredGame||!me?.username||!myCity)return;
   if(!force&&Date.now()-_backupSavedAt<60000)return;
   try{const d=await api('/api/backup/snapshot');
-    if(d.token){localStorage.setItem('cw_backup_'+me.username.toLowerCase(),d.token);
+    if(d.backupToken){localStorage.setItem('cw_backup_'+me.username.toLowerCase(),d.backupToken);
       _backupSavedAt=Date.now();}}catch(e){}
 }
 async function restoreDeviceBackup(){
