@@ -128,8 +128,8 @@ ok('أشجار منظمة بثلث العدد القديم تقريبًا (هد�
 ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
 ok('لا أحجار متناثرة في الخريطة (الحجر عند الحجّارين فقط) وشجيرات مثبّتة', stats && stats.rocks === 0 && stats.bushes > 100);
 ok('مجموعات الحطّابين: 5 مجموعات شجر مظلي متلاصق عند الأطراف، كوخ واحد لكل مجموعة', stats && stats.lumberClusters === 5);
-ok('كهف كبير واحد في كل سلسلة جبلية حقيقية (34) وبدون مبانٍ صغيرة متناثرة', stats && stats.caves === 34 && stats.mines === 0);
-ok('خمسة من كل مهنة فقط وكل معلم فوقه اسمه: كهوف+آبار4+أكواخ5+حجّارون5+صيادون5+سوق1', stats && stats.landmarks === stats.caves + 20);
+ok('كهف كبير واحد في كل جبل من الجبال العشرة (CLUSTERS) وبدون مبانٍ صغيرة متناثرة', stats && stats.caves === 10 && stats.mines === 0);
+ok('خمسة من كل مهنة فقط وكل معلم فوقه اسمه: كهوف10+آبار4+أكواخ5+حجّارون5+صيادون5+سوق1', stats && stats.landmarks === stats.caves + 20);
 
 /* view internals: terrain seams/capitals/proxies real */
 const view = global.ExternalWorld._viewForTest();
@@ -146,7 +146,7 @@ view.terrainMeshes.forEach(m => {
 ok(`مثلثات التضاريس بلا NaN (${Math.round(triCount)} مثلث)`, triCount > 60000 && nanVerts === 0);
 let borderWall = null;
 view.terrainGroup.traverse(o => { if (o.name === 'borderWall') borderWall = o; });
-ok('وضع الأرض: لا سور حدودي مربع فوق المحيطات والأقطاب', !borderWall);
+ok('سور حدودي ضخم حول الخريطة كلها', !!borderWall && borderWall.geometry.attributes.position.count > 5000);
 let decorMesh = null;
 view.terrainGroup.traverse(o => { if (o.name === 'decorations') decorMesh = o; });
 ok('زخارف بصرية (مناجم/كهوف/آبار/أكواخ) مثبّتة', !!decorMesh && decorMesh.geometry.attributes.position.count > 2000);
@@ -178,7 +178,7 @@ ok('الكاميرا ثابتة تمامًا بعد الاستقرار (بلا �
    only the player's zoom/flight may re-ground its aim height */
 pump(46); /* let the flight-end re-grounding ease settle completely */
 const dyHome = view.rig.dy, camYHome = view.camera.position.y;
-view.rig.tx = view.rig.gx = 100800; view.rig.tz = view.rig.gz = -67200; /* Himalaya (lon 84, lat 28: ground ~47000 in Earth mode) */
+view.rig.tx = view.rig.gx = -129600; view.rig.tz = view.rig.gz = -57600; /* NW massif (ground ~39600 at x20) */
 pump(6);
 ok('تحريك الكاميرا فوق الجبال لا يرفع ارتفاعها تلقائيًا', Math.abs(view.rig.dy - dyHome) < 0.05 && Math.abs(view.camera.position.y - camYHome) < 0.05);
 for (var wi = 0; wi < 14; wi++) view.renderer.domElement.emit('wheel', { clientX: 450, clientY: 300, deltaY: -240, timeStamp: performance.now(), preventDefault: function(){} }); /* real wheel ticks */
@@ -243,20 +243,6 @@ pump(400); /* ≈6.4s of frames: still perfectly still */
 const restA = { x: view.camera.position.x, y: view.camera.position.y, z: view.camera.position.z, tx: view.rig.tx, tz: view.rig.tz };
 pump(120);
 ok('بعد خمود الانزلاق: الكاميرا تستقر تمامًا في مكانها ولا تنجرف بعدها أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
-
-/* globe phase (Earth mode): wheeling out past the flat limit dives to the
-   planet (preloaded at mount); wheeling back in dives onto the region */
-view.rig.gd = view.rig.dist = 207000; /* CAM_MAX */
-for (var gw1 = 0; gw1 < 4; gw1++) canvas.emit('wheel', { clientX: 450, clientY: 300, deltaY: 240, timeStamp: performance.now(), preventDefault: function(){} });
-await new Promise(r => setTimeout(r, 320));
-ok('التكبير الخارجي أقصى حد: الانتقال للكرة الأرضية المحمّلة مسبقًا', view._phase === 'globe' && view.globeGroup && view.globeGroup.visible && view.terrainGroup && !view.terrainGroup.visible);
-pump(10);
-for (var gw2 = 0; gw2 < 16; gw2++) canvas.emit('wheel', { clientX: 450, clientY: 300, deltaY: -240, timeStamp: performance.now(), preventDefault: function(){} });
-await new Promise(r => setTimeout(r, 320));
-ok('التكبير الداخلي من الكرة: غوص عائد للعالم السطحي', view._phase === 'flat' && view.terrainGroup.visible && !view.globeGroup.visible);
-global.City3D.resetGlobeView();
-await new Promise(r => setTimeout(r, 920));
-pump(120);
 
 /* highlight migration */
 global.City3D.highlightPoint(5350, 4650);
