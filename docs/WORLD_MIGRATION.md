@@ -70,6 +70,18 @@ palace levels, attacks and bases are the same data, re-projected.
   relocations keep capitals from overlapping. Trees are far larger and stand
   in organised grove regions (new `grove` field) with clear meadows between
   groves — no more uniform random scatter.
+- Triple continent + frozen camera datum (v3.6.94): the continent is scaled
+  ×3 again (9600 → 28800 world units; ×9 area) WITHOUT changing its organised
+  form — every cluster, lake and river coordinate is multiplied by 3 and every
+  noise frequency divided by 3, so the same massifs, lakes, rivers and biome
+  belts reappear at exactly 3× their old positions with the same heights and
+  the same distribution. Capital radii ×32.4 ride along with the scale; mesh
+  resolution (768²), tree counts and draw calls are unchanged (trees/rocks are
+  ×3 larger, preserving grove coverage). Camera: the aim height (`dy` datum)
+  is now frozen during ordinary panning — it re-grounds ONLY on wheel/pinch
+  zoom and on fly-to (including instant flights and pinch-end), so gliding
+  across mountains never lifts the camera by itself; the terrain anti-burial
+  lift was removed entirely.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

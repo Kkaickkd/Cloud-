@@ -14,7 +14,7 @@ ok('بذرة مختلفة تعطي حقلًا مختلفًا', JSON.stringify(a)
 
 /* biome diversity over the whole continent */
 const counts = {}; let n = 0, water = 0, finite = true, minY = 1e9, maxY = -1e9;
-for (let gz = -4800; gz <= 4800; gz += 48) for (let gx = -4800; gx <= 4800; gx += 48){ /* the 9600-wide continent, sampled at the same density as the old 600 world */
+for (let gz = -14400; gz <= 14400; gz += 144) for (let gx = -14400; gx <= 14400; gx += 144){ /* the 28800-wide continent (x3), sampled at the same relative density */
   const e = WT.sample(gx, gz);
   if (!Number.isFinite(e.y) || !Number.isFinite(e.moisture) || !Number.isFinite(e.temp)) finite = false;
   minY = Math.min(minY, e.y); maxY = Math.max(maxY, e.y);
@@ -34,23 +34,23 @@ ok('وجود شواطئ', frac('beach') > 0.002);
 
 /* coherent geography: regions where the design puts them */
 const biomeAt = (x, z) => WT.biomeAt(x, z);
-ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-3200, 2720)));
-ok('الشمال متجمد', biomeAt(0, -3200) === 'snow' || biomeAt(0, -3200) === 'tundra');
-ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(600, 400)));
-ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-2880, -1280)));
-ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(3520, -360)) && WT.sample(-1200, 600).mountain < 0.05);
-ok('الواحة وسط الصحراء ماء', WT.sample(-2432, 2752).y < 0.35);
-ok('البحيرة الوسطى ماء', WT.sample(1536, 896).y < 0.35);
-ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-640, -4000).temp < WT.sample(-640, 0).temp);
+ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-9600, 8160))); /* x3 fixture */
+ok('الشمال متجمد', biomeAt(0, -9600) === 'snow' || biomeAt(0, -9600) === 'tundra');
+ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(1800, 1200)));
+ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-8640, -3840)));
+ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(10560, -1080)) && WT.sample(-3600, 1800).mountain < 0.05);
+ok('الواحة وسط الصحراء ماء', WT.sample(-7296, 8256).y < 0.35);
+ok('البحيرة الوسطى ماء', WT.sample(4608, 2688).y < 0.35);
+ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-1920, -12000).temp < WT.sample(-1920, 0).temp);
 /* hard separation: no sand pockets in green country, no frost in the south,
    and no sea inside the continent — inland water is lakes/rivers only */
 {
   let badDesert = 0, badSnow = 0, innerSea = 0;
-  for (let gz2 = -4800; gz2 <= 4800; gz2 += 96) for (let gx2 = -4800; gx2 <= 4800; gx2 += 96){
+  for (let gz2 = -14400; gz2 <= 14400; gz2 += 288) for (let gx2 = -14400; gx2 <= 14400; gx2 += 288){
     const e2 = WT.sample(gx2, gz2), b2 = WT.classifyBiome(e2);
-    if ((b2 === 'desert' || b2 === 'rockyDesert') && !(gx2 < 800 && gz2 > -800)) badDesert++;
-    if (b2 === 'snow' && !(gz2 < 400 || e2.y > 520)) badSnow++;
-    if (Math.abs(gx2) < 3000 && Math.abs(gz2) < 3000 && e2.y < 0 && e2.lakeInf < 0.1 && e2.riverDist > 300) innerSea++;
+    if ((b2 === 'desert' || b2 === 'rockyDesert') && !(gx2 < 2400 && gz2 > -2400)) badDesert++;
+    if (b2 === 'snow' && !(gz2 < 1200 || e2.y > 520)) badSnow++;
+    if (Math.abs(gx2) < 9000 && Math.abs(gz2) < 9000 && e2.y < 0 && e2.lakeInf < 0.1 && e2.riverDist > 900) innerSea++;
   }
   ok('الصحراء محصورة في الحزام الجنوبي الغربي — لا رمل داخل الخضراء', badDesert === 0);
   ok('الثلج محصور في الشمال أو القمم العالية جدًا', badSnow === 0);
@@ -85,6 +85,7 @@ ok(`مستويات العاصمة تصاعدية مع قصر اللاعب: ${tie
   tiers[0] === 0 && tiers[6] === 5 && tiers.every((t, i) => i === 0 || t >= tiers[i - 1]));
 ok('السكان والقوة يرفعان مستوى العاصمة', WT.capitalTier({ palaceLevel: 20, population: 60000, warPowerApprox: 30000 }) === 5);
 ok('نصف قطر العاصمة يكبر مع المستوى', WT.capitalRadius(5) > WT.capitalRadius(0) * 1.8);
+ok('نصف قطر العاصمة تضاعف ثلاث مرات مع القارة ×3', WT.capitalRadius(0) > 170 && WT.capitalRadius(5) > 340);
 ok('المستويات محصورة 0..5', WT.capitalTier({ palaceLevel: 999 }) === 5 && WT.capitalTier({}) === 0);
 
 console.log(`\n✔✔ ${passed} terrain checks passed`);

@@ -497,7 +497,7 @@ var QUALITY = {
   medium: { trees: 20000, rocks: 4200, bushes: 6500, pr: 1.4 },
   low:    { trees: 9000,  rocks: 2000, bushes: 3000, pr: 1 },
 }; /* lush counts (user request): real forests in green country on the
-     9600 continent, kept off by cell-chunked instancing + frustum culling */
+     28800 continent, kept off by cell-chunked instancing + frustum culling */
 function qualityLevel(){
   var q = pendingQuality || 'auto';
   if (QUALITY[q]) return q;
@@ -505,7 +505,7 @@ function qualityLevel(){
 }
 
 /* ---------------- terrain grid (chunked, shared edges) ---------------- */
-var GRID_N = 768, CHUNKS = 8, SEG = GRID_N / CHUNKS; /* 12.5 world units per vertex on the 9600 continent */
+var GRID_N = 768, CHUNKS = 8, SEG = GRID_N / CHUNKS; /* 37.5 world units per vertex on the 28800 continent (same mesh, features x3) */
 function buildHeightGrid(sites){
   var verts = GRID_N + 1;
   var heights = new Float32Array(verts * verts);
@@ -629,9 +629,9 @@ function waterTexture(){
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (rnd() - 0.5) * 3); g.stroke();
   }
   var t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(420, 420);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1260, 1260);
   t.colorSpace = THREE.SRGBColorSpace;
-  var wn = waterNormalTexture(); wn.repeat.set(420, 420); t._n = wn; /* animated swell normals ride the same tile */
+  var wn = waterNormalTexture(); wn.repeat.set(1260, 1260); t._n = wn; /* animated swell normals ride the same tile */
   t.userData.own = false; /* shared module-wide */
   waterTexture._t = t;
   return t;
@@ -662,7 +662,7 @@ function buildTerrainAndVegetation(v, sites){
       var gi = ci * SEG + si, gj = cj * SEG + sj;
       var idx = gj * verts + gi;
       positions.push(-HALF + gi * step, grid.heights[idx], -HALF + gj * step);
-      uvs.push((-HALF + gi * step) / 104, (-HALF + gj * step) / 104); /* detail tile every 104 units */
+      uvs.push((-HALF + gi * step) / 312, (-HALF + gj * step) / 312); /* detail tile every 312 units */
       nors.push(normals[idx * 3], normals[idx * 3 + 1], normals[idx * 3 + 2]);
       var slope = 1 - normals[idx * 3 + 1];
       terrainColor({ y: grid.heights[idx], moisture: grid.moist[idx], temp: grid.temp[idx],
@@ -695,7 +695,7 @@ function buildTerrainAndVegetation(v, sites){
   var waterMat = new THREE.MeshStandardMaterial({ map: wtex, normalMap: wtex._n,
     normalScale: new THREE.Vector2(0.9, 0.9), color: 0xa9cfe2,
     transparent: true, opacity: 0.90, roughness: 0.16, metalness: 0.05 });
-  var water = new THREE.Mesh(new THREE.PlaneGeometry(21000, 21000), waterMat);
+  var water = new THREE.Mesh(new THREE.PlaneGeometry(63000, 63000), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.y = 0.04;
   water.name = 'water';
   group.add(water);
@@ -720,7 +720,7 @@ function buildTerrainAndVegetation(v, sites){
     for (var sgi = 0; sgi < line.length - 1; sgi++){
       var ax = line[sgi][0], az = line[sgi][1], bx = line[sgi + 1][0], bz = line[sgi + 1][1];
       var segLen = Math.hypot(bx - ax, bz - az);
-      var steps = Math.max(2, Math.round(segLen / 16));
+      var steps = Math.max(2, Math.round(segLen / 48));
       var dirx = (bx - ax) / segLen, dirz = (bz - az) / segLen;
       for (var stp = (sgi ? 1 : 0); stp <= steps; stp++){
         var t = stp / steps;
@@ -728,10 +728,10 @@ function buildTerrainAndVegetation(v, sites){
         distAcc += segLen / steps;
         var h = heightAt(grid, px, pz);
         if (h < 0.25) continue;
-        var wHalf = 9.2;
+        var wHalf = 27.6;
         var y = h + 0.28;
         pos2.push(px - dirz * wHalf, y, pz + dirx * wHalf, px + dirz * wHalf, y, pz - dirx * wHalf);
-        uvs.push(distAcc / 36, 0, distAcc / 36, 1);
+        uvs.push(distAcc / 108, 0, distAcc / 108, 1);
         if (vi >= 2){ var a2 = vi - 2; idxs.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
         vi += 2;
       }
@@ -755,7 +755,7 @@ function makeInstanced(baseGeo, mat, items, colorFn){
   if (!items.length) return null;
   /* Bucket instances into 8x8 world cells: each cell is its own InstancedMesh
      whose (cloned) geometry carries a cell-covering bounding sphere, so
-     frustum culling actually culls. With ~50k instances on the 9600 continent
+     frustum culling actually culls. With ~50k instances on the 28800 continent
      a single always-drawn mesh would waste most of the GPU budget. */
   var CELLS = 8, cell = WORLD / CELLS;
   var buckets = {};
@@ -799,7 +799,7 @@ function buildVegetation(v, sites){
   var nearSite = function(x, z){
     for (var i = 0; i < sites.length; i++){
       var dx = x - sites[i].gx, dz = z - sites[i].gz;
-      if (dx * dx + dz * dz < (sites[i].R + 2.5) * (sites[i].R + 2.5)) return true;
+      if (dx * dx + dz * dz < (sites[i].R + 7.5) * (sites[i].R + 7.5)) return true;
     }
     return false;
   };
@@ -818,7 +818,7 @@ function buildVegetation(v, sites){
     var groveD = smoothstep(0.40, 0.55, env.grove || 0); /* woods stand only inside grove regions */
     var clump = 0.5 + 0.5 * env.detail; /* canopy clumping within the grove */
     var roll = rng(), item = null;
-    var s = 5.2 + rng() * 5.6; /* BIG trees (user): canopies rival the houses */
+    var s = 15.6 + rng() * 16.8; /* BIG trees (user): canopies rival the houses */
     if (biome === 'forest'){
       if (roll > groveD * clump * 0.98) continue; /* forest: groves only — clearings stay bare */
       item = rng() < 0.55 ? pine : broad;
@@ -858,7 +858,7 @@ function buildVegetation(v, sites){
       (renv.mountain > 0.25 || slopeAt(grid, rx, rz) > 0.38) ? 0.4 : 0.10;
     if (rng() > p) continue;
     if (nearSite(rx, rz)) continue;
-    var rs = 1.2 + rng() * 5.2;
+    var rs = 3.6 + rng() * 15.6;
     rocks.push({ x: rx, y: renv.y + rs * 0.18, z: rz, rot: rng() * 6.28, tilt: rng() * 0.6, tilt2: rng() * 0.6,
       sx: rs * (0.7 + rng() * 0.8), sy: rs * (0.55 + rng() * 0.7), sz: rs * (0.7 + rng() * 0.8) });
   }
@@ -871,7 +871,7 @@ function buildVegetation(v, sites){
     if (bbiome === 'snow' || bbiome === 'ocean' || bbiome === 'frozenLake' || bbiome === 'mountain') continue;
     if (nearSite(bx, bz)) continue;
     if (rng() > 0.12 + (benv.grove || 0) * 0.5) continue; /* shrubs favour the groves; meadows stay clear */
-    var bs = 1.8 + rng() * 3.2;
+    var bs = 5.4 + rng() * 9.6;
     bushes.push({ x: bx, y: benv.y - 0.05, z: bz, rot: rng() * 6.28, sx: bs, sy: bs * 0.7, sz: bs });
   }
   function addPairs(list, trunkGeo, topGeos, colorFn, trunkScale){
@@ -1365,7 +1365,7 @@ function siteByKey(v, idKey){
 }
 function siteTopOffset(v, idKey, dflt){
   var st3 = siteByKey(v, idKey);
-  return st3 ? clamp(st3.R * 0.85, 4, 130) : (dflt || 6);
+  return st3 ? clamp(st3.R * 0.85, 12, 390) : (dflt || 6); /* x3 continent: caps scale with the capitals */
 }
 function buildCapitals(v, sites, opts){
   if (v.capitalGroup){ v.scene.remove(v.capitalGroup); disposeGroup(v.capitalGroup); }
@@ -1391,7 +1391,7 @@ function buildCapitals(v, sites, opts){
       topY = near.topY;
       var lod2 = new THREE.LOD();
       lod2.addLevel(near.group, 0);
-      lod2.addLevel(far, 7000); /* FULL near detail at every practical zoom — the far LOD is only for cities across the continent */
+      lod2.addLevel(far, 21000); /* FULL near detail at every practical zoom — the far LOD is only for cities across the continent */
       capitalGroup.add(lod2);
     }
     group.add(capitalGroup);
@@ -1404,7 +1404,7 @@ function buildCapitals(v, sites, opts){
     v.cityProxies.push(proxy);
     /* label */
     var label = labelSprite(c, !!c.isBase);
-    label.scale.multiplyScalar(clamp(site.R / 48, 1, 3.2)); /* labels grow with the grander cities */
+    label.scale.multiplyScalar(clamp(site.R / 48, 3, 9.6)); /* labels grow with the grander cities (bounds x3 for the x3 continent) */
     label.position.set(site.gx, gy + topY + 4.6, site.gz);
     group.add(label);
     v._labels.push({ sp: label, w: label.scale.x, h: label.scale.y }); /* scaled live with zoom in the loop */
@@ -1463,7 +1463,7 @@ function makeJet(){
   var tail = new THREE.Mesh(GEO.box, MAT.jetDark);
   tail.scale.set(0.9, 0.08, 0.5); tail.position.set(0, 0.05, -1.25);
   g.add(tail);
-  g.scale.setScalar(1.8);
+  g.scale.setScalar(5.4);
   return g;
 }
 function makeMissile(){
@@ -1473,7 +1473,7 @@ function makeMissile(){
   var tip = new THREE.Mesh(GEO.missileTip, MAT.missileTip);
   tip.position.z = 1.6;
   g.add(tip);
-  g.scale.setScalar(1.8);
+  g.scale.setScalar(5.4);
   return g;
 }
 function makeTank(){
@@ -1489,7 +1489,7 @@ function makeTank(){
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0.72, 0.75);
   g.add(barrel);
-  g.scale.setScalar(1.8);
+  g.scale.setScalar(5.4);
   return g;
 }
 /* ---------------- particle explosions ----------------
@@ -1585,8 +1585,8 @@ function fxFlash(fx, pos, power){
   for (var i = 0; i < fx.flashes.length; i++)
     if (!best || fx.flashes[i].energy < best.energy) best = fx.flashes[i];
   best.light.position.set(pos.x, pos.y + 2, pos.z);
-  best.light.distance = 300 * power;
-  best.energy = 4200 * power;
+  best.light.distance = 900 * power;
+  best.energy = 12600 * power;
   best.light.intensity = best.energy;
 }
 function spawnExplosion(v, pos, power){
@@ -1598,48 +1598,48 @@ function spawnExplosion(v, pos, power){
   var nf = Math.round(64 * power);
   for (i = 0; i < nf; i++){
     th = rnd() * 6.283; ph = Math.acos(rnd() * 0.9 - 0.45);
-    sp = (4 + rnd() * 14) * (0.7 + power * 0.45);
+    sp = (12 + rnd() * 42) * (0.7 + power * 0.45);
     fxSpawn(fx.fire, pos.x, pos.y + 0.5, pos.z,
-      Math.sin(ph) * Math.cos(th) * sp, Math.abs(Math.cos(ph)) * sp * 0.75 + 3, Math.sin(ph) * Math.sin(th) * sp,
-      0.45 + rnd() * 0.65, (3.2 + power * 3.0) * (0.7 + rnd() * 0.8), -0.55, 3.2, 1.4, 0.95,
+      Math.sin(ph) * Math.cos(th) * sp, Math.abs(Math.cos(ph)) * sp * 0.75 + 9, Math.sin(ph) * Math.sin(th) * sp,
+      0.45 + rnd() * 0.65, (9.6 + power * 9.0) * (0.7 + rnd() * 0.8), -0.55, 3.2, 1.4, 0.95,
       2.2, 1.5, 0.65, 0.85, 0.22, 0.03);
   }
   /* white-hot ejecta sparks arcing under gravity */
   var ns = Math.round(52 * power);
   for (j = 0; j < ns; j++){
-    th = rnd() * 6.283; sp = (10 + rnd() * 22) * (0.6 + power * 0.4);
+    th = rnd() * 6.283; sp = (30 + rnd() * 66) * (0.6 + power * 0.4);
     fxSpawn(fx.fire, pos.x, pos.y + 0.6, pos.z,
-      Math.cos(th) * sp, 8 + rnd() * 18 * (0.5 + power * 0.3), Math.sin(th) * sp,
-      0.7 + rnd() * 1.1, 0.7 + rnd() * 1.1, -0.4, -26, 0.25, 1,
+      Math.cos(th) * sp, 24 + rnd() * 54 * (0.5 + power * 0.3), Math.sin(th) * sp,
+      0.7 + rnd() * 1.1, 2.1 + rnd() * 3.3, -0.4, -26, 0.25, 1,
       2.4, 1.9, 1.1, 1.0, 0.38, 0.05);
   }
   /* smoke column: near-black at birth, swelling and greying as it cools */
   var nk = Math.round(42 * power);
   for (k2 = 0; k2 < nk; k2++){
     th = rnd() * 6.283;
-    var rr = rnd() * (2.4 + power * 2.6);
+    var rr = rnd() * (7.2 + power * 7.8);
     fxSpawn(fx.smoke, pos.x + Math.cos(th) * rr, pos.y + 1 + rnd() * 2, pos.z + Math.sin(th) * rr,
-      Math.cos(th) * (1 + rnd() * 2.4), 7 + rnd() * 10 + power * 3, Math.sin(th) * (1 + rnd() * 2.4),
-      2.6 + rnd() * 3.4, (4.0 + power * 3.4) * (0.7 + rnd() * 0.7), 2.4, 1.1, 0.55, 0.5,
+      Math.cos(th) * (1 + rnd() * 2.4), 21 + rnd() * 30 + power * 9, Math.sin(th) * (1 + rnd() * 2.4),
+      2.6 + rnd() * 3.4, (12.0 + power * 10.2) * (0.7 + rnd() * 0.7), 2.4, 1.1, 0.55, 0.5,
       0.13, 0.11, 0.10, 0.52, 0.52, 0.53);
   }
   /* debris + ground dust thrown sideways */
   var nd = Math.round(30 * power);
   for (m = 0; m < nd; m++){
-    th = rnd() * 6.283; sp = (8 + rnd() * 18) * (0.6 + power * 0.35);
+    th = rnd() * 6.283; sp = (24 + rnd() * 54) * (0.6 + power * 0.35);
     fxSpawn(fx.smoke, pos.x, pos.y + 0.4, pos.z,
-      Math.cos(th) * sp, 4 + rnd() * 12, Math.sin(th) * sp,
-      0.8 + rnd() * 0.9, 1.0 + rnd() * 1.8, -0.25, -24, 0.7, 0.85,
+      Math.cos(th) * sp, 12 + rnd() * 36, Math.sin(th) * sp,
+      0.8 + rnd() * 0.9, 3.0 + rnd() * 5.4, -0.25, -24, 0.7, 0.85,
       0.24, 0.20, 0.16, 0.45, 0.42, 0.40);
   }
   /* shockwave ring racing across the ground */
   var ringMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.8,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   var ring = new THREE.Mesh(GEO.ringFlat, ringMat);
-  ring.position.set(pos.x, pos.y + 1.4, pos.z);
+  ring.position.set(pos.x, pos.y + 4.2, pos.z);
   ring.renderOrder = 11;
   v.scene.add(ring);
-  fx.rings.push({ mesh: ring, t: 0, dur: 0.5 + power * 0.16, maxR: 14 + power * 26 });
+  fx.rings.push({ mesh: ring, t: 0, dur: 0.5 + power * 0.16, maxR: 42 + power * 78 });
   fxFlash(fx, pos, power);
   /* camera shudder scaled by closeness */
   if (v.camera){
@@ -1650,12 +1650,12 @@ function spawnExplosion(v, pos, power){
 function spawnTrailPuff(v, pos){
   var fx = initFx(v);
   fxSpawn(fx.smoke, pos.x, pos.y, pos.z,
-    (Math.random() - 0.5) * 0.7, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4,
-    2.2 + Math.random() * 1.8, 1.1 + Math.random() * 1.0, 2.6, 0.7, 0.9, 0.4,
+    (Math.random() - 0.5) * 2.1, 2.4 + Math.random() * 3.6, (Math.random() - 0.5) * 4.2,
+    2.2 + Math.random() * 1.8, 3.3 + Math.random() * 3.0, 2.6, 0.7, 0.9, 0.4,
     0.62, 0.63, 0.64, 0.78, 0.79, 0.80);
   if (Math.random() < 0.6)
     fxSpawn(fx.fire, pos.x, pos.y, pos.z, 0, 0.4, 0,
-      0.22 + Math.random() * 0.2, 1.0 + Math.random() * 0.9, -0.4, 1.2, 1.5, 0.9,
+      0.22 + Math.random() * 0.2, 3.0 + Math.random() * 2.7, -0.4, 1.2, 1.5, 0.9,
       2.2, 1.4, 0.5, 1.0, 0.35, 0.05);
 }
 function updateFx(v, dt, t){
@@ -1694,16 +1694,16 @@ function updateFx(v, dt, t){
       fx._fAcc[key] -= 1;
       var a = Math.random() * 6.283, r1 = Math.random() * rad;
       fxSpawn(fx.fire, cx + Math.cos(a) * r1, cy + 0.6, cz + Math.sin(a) * r1,
-        (Math.random() - 0.5) * 1.2, 3.2 + Math.random() * 3.4, (Math.random() - 0.5) * 1.2,
-        0.34 + Math.random() * 0.42, 2.2 + Math.random() * 3.0, -0.5, 4.5, 1.2, 0.85,
+        (Math.random() - 0.5) * 3.6, 9.6 + Math.random() * 10.2, (Math.random() - 0.5) * 3.6,
+        0.34 + Math.random() * 0.42, 6.6 + Math.random() * 9.0, -0.5, 4.5, 1.2, 0.85,
         2.2, 1.35, 0.5, 0.9, 0.24, 0.03);
     }
     while (fx._sAcc[key] >= 1){
       fx._sAcc[key] -= 1;
       var a2 = Math.random() * 6.283, r2 = Math.random() * rad * 0.9;
       fxSpawn(fx.smoke, cx + Math.cos(a2) * r2, cy + 1.4 + Math.random(), cz + Math.sin(a2) * r2,
-        (Math.random() - 0.5) * 1.4, 4.2 + Math.random() * 3.2, (Math.random() - 0.5) * 1.4,
-        2.8 + Math.random() * 3.0, 3.6 + Math.random() * 4.4, 2.2, 1.25, 0.5, 0.48,
+        (Math.random() - 0.5) * 4.2, 12.6 + Math.random() * 9.6, (Math.random() - 0.5) * 4.2,
+        2.8 + Math.random() * 3.0, 10.8 + Math.random() * 13.2, 2.2, 1.25, 0.5, 0.48,
         0.15, 0.13, 0.12, 0.55, 0.55, 0.56);
     }
   };
@@ -1728,7 +1728,7 @@ function dashedLine(curve, color, opacity){
   var pts = curve.getPoints(48);
   var geo = new THREE.BufferGeometry().setFromPoints(pts);
   var line = new THREE.Line(geo, new THREE.LineDashedMaterial({
-    color: color, transparent: true, opacity: opacity, dashSize: 1.7, gapSize: 1.0 }));
+    color: color, transparent: true, opacity: opacity, dashSize: 5.1, gapSize: 3.0 }));
   line.computeLineDistances();
   return line;
 }
@@ -1897,12 +1897,12 @@ function buildAttackLayer(v, pts){
 
 /* ---------------- camera rig: strategy pan / zoom / fly ---------------- */
 var SUN_DIR = new THREE.Vector3(180, 260, 120).normalize();
-var CAM_MIN = 30, CAM_MAX = 4600; /* strategy zoom range on the 9600-wide continent */
+var CAM_MIN = 90, CAM_MAX = 13800; /* strategy zoom range on the 28800-wide continent */
 function newRig(v){
   return {
-    tx: 0, tz: 0, gx: 0, gz: 0, dist: 800, gd: 800,
+    tx: 0, tz: 0, gx: 0, gz: 0, dist: 2400, gd: 2400, dy: 2,
     vx: 0, vz: 0, fly: null, dragging: false,
-    homeDist: 800, touched: false,
+    homeDist: 2400, touched: false,
   };
 }
 function rigClamp(v){
@@ -1918,6 +1918,7 @@ function flyTo(v, gx, gz, dist, ms){
   r.touched = true;
   if (reduced || !ms || ms <= 0){
     r.gx = r.tx = gx; r.gz = r.tz = gz; r.gd = r.dist = dist; r.fly = null;
+    r._dySnap = true; /* a flight re-grounds the datum at its destination */
     return;
   }
   r.fly = { x0: r.tx, z0: r.tz, d0: r.dist, x: gx, z: gz, d: dist, t0: performance.now(), dur: ms };
@@ -1931,7 +1932,7 @@ function rigApply(v, dt){
     r.tz = lerp(r.fly.z0, r.fly.z, e);
     r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
     r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
-    if (k >= 1){ r.dist = r.fly.d; r.fly = null; }
+    if (k >= 1){ r.dist = r.fly.d; r.fly = null; r._dySnap = true; }
   } else if (dt > 0){
     /* Pan polish (the old rig snapped back): dragging already moves goal and
        camera together 1:1. On release a gentle, speed-capped glide decays
@@ -1940,7 +1941,7 @@ function rigApply(v, dt){
        camera toward the goal after programmatic moves (wheel/pinch/fly). */
     if (!r.dragging){
       var spd = Math.hypot(r.vx, r.vz);
-      var maxSpd = Math.max(240, r.dist * 1.7);
+      var maxSpd = Math.max(720, r.dist * 1.7);
       if (spd > maxSpd){ r.vx *= maxSpd / spd; r.vz *= maxSpd / spd; spd = maxSpd; }
       if (spd > 0.5){
         r.gx += r.vx * dt; r.gz += r.vz * dt;
@@ -1957,15 +1958,26 @@ function rigApply(v, dt){
     if (Math.abs(r.gd - r.dist) < 0.02) r.dist = r.gd;
   }
   var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
-  var f = smoothstep(40, CAM_MAX, r.dist);
+  /* Camera datum (user-confirmed): the aim height re-grounds ONLY while the
+     player zooms or flies. Pure panning across mountains keeps the exact
+     same camera height — the terrain never lifts the camera by itself. */
+  var distMoved = Math.abs(r.dist - (r._pdist == null ? r.dist : r._pdist));
+  r._pdist = r.dist;
+  if (r.dy == null) r.dy = gy;
+  if (r._dySnap){ r.dy = gy; r._dySnap = false; }
+  else if ((distMoved > 0.01 || r.fly) && dt > 0) r.dy += (gy - r.dy) * (1 - Math.exp(-dt * 10));
+  var f = smoothstep(120, CAM_MAX, r.dist);
   var el = lerp(0.97, 0.60, f); /* steep near, shallower overview */
-  var ty = Math.max(gy, 0) + 1.5; /* aim at the real ground under the rig — with x5 peaks a scaled-down aim buries the target and the centre tap misses its city */
+  var ty = Math.max(r.dy, 0) + 1.5;
   cam.position.set(r.tx, ty + r.dist * Math.sin(el), r.tz + r.dist * Math.cos(el));
   cam.lookAt(r.tx, ty, r.tz);
+  /* No terrain legroom anywhere (user-confirmed): the terrain must never
+     raise the camera on its own. If a slope fills the view while zoomed
+     flat against a peak, the player zooms out or flies — their action. */
   /* Camera shake removed for good (user-confirmed): explosions are light
      and particles only — the view itself must never tremble. */
   cam.near = Math.max(0.5, r.dist * 0.035);
-  cam.far = Math.max(12000, r.dist * 7);
+  cam.far = Math.max(36000, r.dist * 7);
   cam.updateProjectionMatrix();
   v._camEl = el;
 }
@@ -1995,7 +2007,7 @@ function bindCamera(v){
     var mesh = new THREE.Mesh(GEO.ringFlat, new THREE.MeshBasicMaterial({
       color: 0xffd34d, transparent: true, opacity: 0.95, depthWrite: false }));
     mesh.position.set(lastGround.x, gy2 + 0.8, lastGround.z);
-    mesh.scale.set(3, 1, 3);
+    mesh.scale.set(9, 1, 9);
     mesh.renderOrder = 9;
     v.scene.add(mesh);
     v._pressRing = { mesh: mesh, born: performance.now() };
@@ -2074,6 +2086,7 @@ function bindCamera(v){
     var wasTap = pointers.size === 1 && moved < 9 && !pressFired && performance.now() - downAt < 600;
     clearTimeout(pressTimer); cancelPressRing();
     pointers.delete(e.pointerId);
+    if (pinchD > 0 && pointers.size < 2) v.rig._dySnap = true; /* pinch end re-grounds like a zoom */
     if (pointers.size < 2) pinchD = 0;
     if (!pointers.size){
       v.rig.dragging = false;
@@ -2131,7 +2144,7 @@ function handleTap(v, clientX, clientY, isLong){
       if (v.onOwn) v.onOwn();
       else {
         var sp = v.cityPos && v.cityPos.me;
-        if (sp) flyTo(v, sp.x, sp.z, Math.max(200, Math.min(v.rig.dist, 520)), 650);
+        if (sp) flyTo(v, sp.x, sp.z, Math.max(600, Math.min(v.rig.dist, 1560)), 650);
       }
       return;
     }
@@ -2162,21 +2175,21 @@ function showHighlight(v, x, y){
   var gy = v.grid ? heightAt(v.grid, w.x, w.z) : 4;
   if (v.highlightGroup){ v.scene.remove(v.highlightGroup); disposeGroup(v.highlightGroup); }
   var group = new THREE.Group();
-  var glow = new THREE.Mesh(new THREE.CircleGeometry(16, 36),
+  var glow = new THREE.Mesh(new THREE.CircleGeometry(48, 36),
     new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.rotation.x = -Math.PI / 2;
-  glow.position.set(w.x, gy + 0.45, w.z);
+  glow.position.set(w.x, gy + 1.35, w.z);
   glow.renderOrder = 7;
   group.add(glow);
-  var ring = new THREE.Mesh(new THREE.TorusGeometry(12, 0.6, 8, 48),
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(36, 1.8, 8, 48),
     new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.95 }));
   ring.rotation.x = Math.PI / 2;
-  ring.position.set(w.x, gy + 0.55, w.z);
+  ring.position.set(w.x, gy + 1.65, w.z);
   ring.renderOrder = 8;
   group.add(ring);
-  var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 26, 10),
+  var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 3.6, 78, 10),
     new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  beam.position.set(w.x, gy + 14.0, w.z);
+  beam.position.set(w.x, gy + 42.0, w.z);
   beam.renderOrder = 8;
   group.add(beam);
   v.scene.add(group);
@@ -2207,7 +2220,7 @@ function doMapEffect(kind, targetId, missileType, opts){
   /* camera frames attacker + target */
   var mid = from.clone().add(to).multiplyScalar(0.5);
   var distBetween = from.distanceTo(to);
-  flyTo(view, mid.x, mid.z, clamp(distBetween * 0.62, 420, 2000), 850);
+  flyTo(view, mid.x, mid.z, clamp(distBetween * 0.62, 1260, 6000), 850);
   view._attackUntil = Date.now() + 14000;
   var strongDefense = (opts.defensePct || 0) > 0.35;
   var noFire = opts.fire === false;
@@ -2376,23 +2389,23 @@ function mountMap(el, pts, px, py, opts){
       var renderer = createRenderer(holder);
       var scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87bfe8);
-      scene.fog = new THREE.Fog(0xc2d9ec, 1900, 8800); /* aerial perspective across the immense continent */
-      var camera = new THREE.PerspectiveCamera(46, 1, 0.5, 12000);
+      scene.fog = new THREE.Fog(0xc2d9ec, 5700, 26400); /* aerial perspective across the immense continent */
+      var camera = new THREE.PerspectiveCamera(46, 1, 0.5, 36000);
       scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x66754f, 0.8));
       var sun = new THREE.DirectionalLight(0xfff2d8, 2.1);
       sun.castShadow = qualityLevel() !== 'low';
       if (sun.castShadow){
         var shTex = qualityLevel() === 'high' ? 2048 : 1024;
         sun.shadow.mapSize.set(shTex, shTex);
-        sun.shadow.camera.left = -430; sun.shadow.camera.right = 430;
-        sun.shadow.camera.top = 430; sun.shadow.camera.bottom = -430;
+        sun.shadow.camera.left = -520; sun.shadow.camera.right = 520;
+        sun.shadow.camera.top = 520; sun.shadow.camera.bottom = -520;
         sun.shadow.camera.near = 80; sun.shadow.camera.far = 2400;
         sun.shadow.bias = -0.0004; sun.shadow.normalBias = 2.4;
       }
       sun.position.set(180, 260, 120);
       scene.add(sun); scene.add(sun.target);
       /* gradient sky dome with sun glow — follows the camera every frame */
-      var sky = new THREE.Mesh(new THREE.SphereGeometry(4200, 32, 15), new THREE.ShaderMaterial({
+      var sky = new THREE.Mesh(new THREE.SphereGeometry(12600, 32, 15), new THREE.ShaderMaterial({
         uniforms: {
           cTop: { value: new THREE.Color(0x2f6cb4) },
           cMid: { value: new THREE.Color(0x7fb0de) },
@@ -2416,11 +2429,11 @@ function mountMap(el, pts, px, py, opts){
       });
       for (var ci2 = 0; ci2 < 10; ci2++){ /* fewer, larger decks (user request) */
         var cm = new THREE.Mesh(cloudGeo, cloudMats[ci2 % 3]);
-        var cwd = 650 + cloudRng() * 750;
+        var cwd = 1950 + cloudRng() * 2250;
         cm.scale.set(cwd, 1, cwd * (0.40 + cloudRng() * 0.14));
-        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 800), 1250 + cloudRng() * 350 /* decks ride above the x5 peaks */, (cloudRng() - 0.5) * 2 * (HALF + 800));
+        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 2400), 1250 + cloudRng() * 350 /* decks ride above the x5 peaks */, (cloudRng() - 0.5) * 2 * (HALF + 2400));
         cm.rotation.y = cloudRng() * Math.PI;
-        cm.userData.v = 3.5 + cloudRng() * 4.8;
+        cm.userData.v = 10.5 + cloudRng() * 14.4;
         cm.renderOrder = 6;
         clouds.add(cm);
       }
@@ -2510,16 +2523,17 @@ function mountMap(el, pts, px, py, opts){
     if (firstMount){
       var self = sites.filter(function(s){ return s.c.me; })[0];
       var aspect = (el.clientWidth || 390) / Math.max(1, el.clientHeight || 600);
-      view.rig.homeDist = aspect < 0.75 ? 1150 : 800;
+      view.rig.homeDist = aspect < 0.75 ? 3450 : 2400;
       if (self){
         view.rig.tx = view.rig.gx = self.gx;
         view.rig.tz = view.rig.gz = self.gz;
+        view.rig.dy = self.hs; /* spawn datum at the home city's ground */
       }
       view.rig.dist = view.rig.gd = view.rig.homeDist;
       view._home = { x: view.rig.gx, z: view.rig.gz, dist: view.rig.homeDist };
     } else if (!view._home){
       var self2 = sites.filter(function(s){ return s.c.me; })[0];
-      if (self2) view._home = { x: self2.gx, z: self2.gz, dist: view.rig.homeDist || 800 };
+      if (self2) view._home = { x: self2.gx, z: self2.gz, dist: view.rig.homeDist || 2400 };
     } else {
       /* keep home tracking own capital after relocation */
       var self3 = sites.filter(function(s){ return s.c.me; })[0];
@@ -2544,7 +2558,7 @@ function startLoop(v){
       rigApply(v, dt);
       if (v._pressRing){
         var pk2 = clamp01((performance.now() - v._pressRing.born) / 600);
-        var pr2 = 3 + pk2 * 16;
+        var pr2 = 9 + pk2 * 48;
         v._pressRing.mesh.scale.set(pr2, 1, pr2);
         v._pressRing.mesh.material.opacity = 0.95 * (1 - pk2 * 0.55);
       }
@@ -2568,14 +2582,14 @@ function startLoop(v){
       }
       /* city labels keep a readable screen size at every zoom */
       if (v._labels && v._labels.length){
-        var lk = clamp(v.rig.dist / 1100, 0.5, 3.2);
+        var lk = clamp(v.rig.dist / 3300, 0.5, 3.2);
         v._labels.forEach(function(L){ L.sp.scale.set(L.w * lk, L.h * lk, 1); });
       }
       /* clouds drift east across the whole continent */
       if (v.clouds){
         v.clouds.children.forEach(function(cm){
           cm.position.x += dt * (cm.userData.v || 2);
-          if (cm.position.x > HALF + 800) cm.position.x = -HALF - 800;
+          if (cm.position.x > HALF + 2400) cm.position.x = -HALF - 2400;
         });
       }
       try { if (!v.fx) initFx(v); updateFx(v, dt, t); } catch (fxe) { /* fx must never kill the loop */ }
@@ -2669,13 +2683,13 @@ window.ExternalWorld = {
   },
   focusSelf: function(){
     if (!view || !view.cityPos || !view.cityPos.me) return false;
-    flyTo(view, view.cityPos.me.x, view.cityPos.me.z, 520, 900);
+    flyTo(view, view.cityPos.me.x, view.cityPos.me.z, 1560, 900);
     return true;
   },
   focusPoint: function(x, y){
     if (!view) return false;
     var w = WT.gameToWorld(clamp(x, 0, 10000), clamp(y, 0, 10000));
-    var d = clamp(view.rig.dist * 0.6, 360, 1500);
+    var d = clamp(view.rig.dist * 0.6, 1080, 4500);
     flyTo(view, w.x, w.z, d, 880);
     return true;
   },
@@ -2711,7 +2725,7 @@ window.ExternalWorld = {
   invalidate: function(){ if (view){ view.sig = ''; view._terrainKey = ''; } },
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-5', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-6', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };

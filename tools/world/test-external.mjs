@@ -132,7 +132,7 @@ const view = global.ExternalWorld._viewForTest();
 ok('شبكة ارتفاعات كاملة بلا فواصل', !!view.grid && view.grid.heights.length === 769 * 769);
 ok('لكل موقع وكيل نقر (proxy) وموضع مدينة', view.cityProxies.length === 6 && view.cityPos.me && view.cityPos[2] && view.cityPos['base9']);
 ok('موضع الذات عند إحداثيات الخادم المحوّلة', Math.abs(view.cityPos.me.x) < 0.01 && Math.abs(view.cityPos.me.z) < 0.01);
-ok('عواصم مربعة بضعف الحجم: نصف قطر الكبرى تجاوز ١٠٠ وحدة', view.citySites[3] && view.citySites[3].R > 100 && view.citySites[2] && view.citySites[2].R > 60);
+ok('عواصم مربعة بثلاثة أمثال الحجم: نصف قطر الكبرى تجاوز ٣٠٠ وحدة', view.citySites[3] && view.citySites[3].R > 300 && view.citySites[2] && view.citySites[2].R > 180);
 let triCount = 0, nanVerts = 0;
 view.terrainMeshes.forEach(m => {
   const p = m.geometry.attributes.position.array;
@@ -151,7 +151,7 @@ global.City3D.focusPoint(5350, 4650);
 await new Promise(r => setTimeout(r, 980)); /* flyTo is wall-clock based, like a real browser */
 pump(4);
 const after = global.City3D.getGlobeState();
-ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 336) < 12 && Math.abs(after.tz - (-336)) < 12 && after.dist < before.dist + 10);
+ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 1008) < 36 && Math.abs(after.tz - (-1008)) < 36 && after.dist < before.dist + 10);
 global.City3D.focusSelf();
 await new Promise(r => setTimeout(r, 980));
 pump(4);
@@ -160,6 +160,15 @@ ok('focusSelf أعاد الكاميرا لمدينتك', Math.abs(home.tx) < 5 &
 pump(14);
 const homeStill = global.City3D.getGlobeState();
 ok('الكاميرا ثابتة تمامًا بعد الاستقرار (بلا أي اهتزاز)', Math.abs(homeStill.tx - home.tx) < 0.05 && Math.abs(homeStill.tz - home.tz) < 0.05);
+/* camera datum: panning over a mountain must never lift the camera —
+   only the player's zoom/flight may re-ground its aim height */
+const dyHome = view.rig.dy, camYHome = view.camera.position.y;
+view.rig.tx = view.rig.gx = -8640; view.rig.tz = view.rig.gz = -3840; /* NW massif (ground ~540) */
+pump(6);
+ok('تحريك الكاميرا فوق الجبال لا يرفع ارتفاعها تلقائيًا', Math.abs(view.rig.dy - dyHome) < 0.05 && Math.abs(view.camera.position.y - camYHome) < 0.05);
+view.rig.gd = 900; /* wheel/pinch-style zoom goal change */
+pump(60);
+ok('التقريب (فعل اللاعب) يعيد ضبط ارتفاع الكاميرا على أرض الهدف', view.rig.dy > dyHome + 200);
 global.City3D.resetGlobeView();
 await new Promise(r => setTimeout(r, 920));
 pump(4);
