@@ -6729,7 +6729,15 @@ const server = http.createServer(async (req,res)=>{
     if(req.method==='POST'&&req.headers.origin){
       try{
         const originHost=new URL(req.headers.origin).host;
-        if(originHost!==req.headers.host)
+        /* خلف بروكسي (معاينة/استضافة): الهوية العامة قد تصل في X-Forwarded-Host
+           بينما Host الداخلي مختلف — نقبل أيًا منهما عند تفعيل TRUST_PROXY،
+           وإلا رُفض الدخول والتسجيل من المتصفح رغم صحتهما (بلاغ: لا يدخلني) */
+        const hosts=[req.headers.host];
+        if(TRUST_PROXY&&req.headers['x-forwarded-host'])
+          hosts.push(String(req.headers['x-forwarded-host']).split(',')[0].trim());
+        /* Fetch Metadata من المتصفح لا تُزوَّر من صفحة ويب: same-origin موثوق */
+        const fetchSite=String(req.headers['sec-fetch-site']||'');
+        if(!(TRUST_PROXY&&['same-origin','same-site','none'].includes(fetchSite))&&!hosts.includes(originHost))
           throw new HttpError(403,'طلب مرفوض لحماية حسابك (CSRF)','csrf_blocked');
       }catch(e){if(e instanceof HttpError)throw e;}
     }
