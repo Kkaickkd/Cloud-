@@ -877,36 +877,11 @@ function buildDecorations(v, grid, group){
     b.box(x + fx * (d / 2 + 15), y0 + h * 0.32, z + fz * (d / 2 + 15), w * 0.22, h * 0.62, 45, rot, '#2b241c');
   }
   var done, guard, x, z, ang, cl2, rad;
-  /* MINES (user, v3.6.101): no longer stuck to the mountains — the
-     mountains stay clean. Mine sites now stand on flat lowland only
-     (open quarry-mines on the plains), each labelled منجم. */
-  done = 0; guard = 0;
-  var mineSpots = [];
-  while (done < 120 && guard++ < 60000){
-    x = (rng() * 2 - 1) * (HALF - 12000); z = (rng() * 2 - 1) * (HALF - 12000);
-    if (Math.abs(x) > HALF - 5250 || Math.abs(z) > HALF - 5250) continue;
-    var my = gy(x, z);
-    if (my < 30 || my > 5000) continue;
-    var menv = envAt(grid, x, z);
-    if (menv.mountain > 0.05 || menv.lakeInf > 0.3) continue; /* flat lowland, never on a mountain */
-    if (slopeAt(grid, x, z) > 1.1 || nearCity(x, z, 5000)) continue;
-    var mfar = true;
-    for (var msi = 0; msi < mineSpots.length; msi++)
-      if (Math.hypot(mineSpots[msi][0] - x, mineSpots[msi][1] - z) < 7500) mfar = false;
-    if (!mfar) continue;
-    mineSpots.push([x, z]);
-    var rotIn = rng() * Math.PI * 2;
-    hut(x, z, rotIn, 810, 630, 540, '#8a7f6d', '#5d4c36');
-    var fx = Math.sin(rotIn), fz = Math.cos(rotIn), px = fz, pz = -fx;
-    b.box(x + fx * 375, my + 240, z + fz * 375, 450, 480, 120, rotIn, '#0d0f12');
-    b.box(x + fx * 420, my + 510, z + fz * 420, 570, 105, 90, rotIn, '#6b5136');
-    b.box(x + fx * 420 + px * 270, my + 225, z + fz * 420 + pz * 270, 105, 450, 105, rotIn, '#6b5136');
-    b.box(x + fx * 420 - px * 270, my + 225, z + fz * 420 - pz * 270, 105, 450, 105, rotIn, '#6b5136');
-    b.cone(x - fx * 700 + px * 650, my + 260, z - fz * 700 + pz * 650, 620, 520, '#9a8a74', rng() * 3); /* spoil heap */
-    addLandmarkLabel('منجم', x, my + 2800, z, 2900);
-    done++;
-  }
-  v._mineCount = done;
+  /* MINES REMOVED (user, v3.6.102): the 120 small scattered mine huts were
+     the "many small buildings" the user did not recognise — all deleted.
+     Only the landmarks he named remain: 5 per profession, the four wells,
+     one cave per mountain, the market, and the cities themselves. */
+  v._mineCount = 0;
   /* CAVES (user, v3.6.101): exactly ONE big cave in EVERY mountain (one per
      massif in WT.CLUSTERS), its mouth facing downhill, with a wide dirt road
      winding down from its threshold. Nothing else is attached to the
@@ -1229,27 +1204,8 @@ function buildDecorations(v, grid, group){
     }
   });
 
-  /* SEA-COAST fishermen (from the earlier request: fishermen on the
-     lakes AND on the map edges): two more stilt houses where the land
-     meets the sea, east and south coasts, facing the open water. */
-  [[1, 0], [0, 1]].forEach(function(dirE){
-    var placedC = false;
-    for (var attC = 0; attC < 400 && !placedC; attC++){
-      var alongC = (rng() * 2 - 1) * (HALF - 20000);
-      var sxC = dirE[0] ? HALF - 65000 : alongC;
-      var szC = dirE[1] ? HALF - 65000 : alongC;
-      var fxC = null, fzC = null;
-      for (var stC = 0; stC < 60; stC++){
-        var pxC = sxC + dirE[0] * stC * 1100, pzC = szC + dirE[1] * stC * 1100, pyC = gy(pxC, pzC);
-        if (pyC > -90 && pyC < 720){ fxC = pxC; fzC = pzC; break; }
-      }
-      if (fxC === null || nearCity(fxC, fzC, 6000)) continue;
-      fishermanHouse(fxC, fzC, Math.atan2(dirE[1], dirE[0]));
-      addLandmarkLabel('صياد', fxC, 3700, fzC, 3100);
-      placedC = true;
-    }
-  });
-
+  /* Coast fishermen REMOVED (user, v3.6.102): exactly FIVE fishermen —
+     the five lake houses only, no extras on the sea coast. */
   /* STONECUTTER shelter (x3): open timber shelter, work slab with hammer and
      chisel laid out, stacks of cut stone — beside his one huge boulder. */
   function stonecutterSite(x, z, rot){
@@ -3548,7 +3504,7 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-13', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-14', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       lumberClusters: view._stats.lumberClusters || 0,
       caves: view._caveCount || 0, mines: view._mineCount || 0,

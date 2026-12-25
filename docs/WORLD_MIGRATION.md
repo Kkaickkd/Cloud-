@@ -204,6 +204,16 @@ palace levels, attacks and bases are the same data, re-projected.
   zoom-scaled sprite: بير wells, نجار lodges, حجار stonecutters, كهف caves,
   صياد fishermen (lakes + coasts), السوق market, منجم mines
   (stats.landmarks === caves + mines + 22 = 152). External checks now 44.
+- Exactly five per profession; unknown small buildings removed
+  (v3.6.102, user): carpenters 5 and stonecutters 5 already matched; the
+  two extra coast fishermen are removed (five lake fishermen remain). The
+  120 scattered plains mine huts — the many small buildings the user did
+  not recognise — are all deleted (stats.mines === 0, no منجم labels). What
+  remains on the map besides the cities themselves: 4 wells, 10 caves,
+  5 umbrella-pine lumberjack clusters, 5 stonecutter stones, 5 fishermen,
+  the one old market, each carrying its name label
+  (stats.landmarks === caves + 20 = 30).
+
 
 
 
