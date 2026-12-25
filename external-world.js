@@ -827,11 +827,13 @@ function buildBorderWall(v, grid, group){
    sea coast, quarry sheds by the stone, and exactly FIVE great boulders
    each with its stonecutter's shed. Buildings only: nobody lives in them. */
 function buildDecorations(v, grid, group){
-  /* Decorations (user), x15 land edition: mines, caves, wells, lumberjack
-     huts by the groves, fishermen's huts on lake shores and the sea coast,
-     and exactly SEVENTY-FIVE great boulders (5 x 15) each with its
-     stonecutter's shed. All sizes x15 land / x20 heights-scale thresholds,
-     all counts x15. Buildings only: nobody lives in them. */
+  /* Decorations (user): purely visual set-dressing — mines, caves and wells
+   scattered by the massifs/shores, plus exactly FIVE each of the profession
+   buildings, each with its own distinct shape (user): lumberjack log-lodges
+   with their own tree groves at the map edges, fishermen's stilt houses half
+   over the water with dock, rods and a floating boat (one per lake), and
+   stonecutter shelters beside ONE huge boulder each (the only stones in the
+   wild). Buildings only: nobody lives in them. */
   var b = new GeoBatch();
   var rng = mulberry(424242);
   var sites = v.sites || [];
@@ -851,17 +853,6 @@ function buildDecorations(v, grid, group){
     var fx = Math.sin(rot), fz = Math.cos(rot);
     b.box(x + fx * (d / 2 + 15), y0 + h * 0.32, z + fz * (d / 2 + 15), w * 0.22, h * 0.62, 45, rot, '#2b241c');
   }
-  function quarryShed(x, z, rot){
-    var y0 = gy(x, z);
-    [[-390, -270], [390, -270], [-390, 270], [390, 270]].forEach(function(o){
-      var p = rotOff(o[0], o[1], rot);
-      b.box(x + p[0], y0 + 255, z + p[1], 105, 510, 105, rot, '#6b5136');
-    });
-    b.box(x, y0 + 540, z, 990, 90, 720, rot, '#5d4c36');
-    b.box(x + rotOff(270, 120, rot)[0], y0 + 135, z + rotOff(270, 120, rot)[1], 390, 270, 330, rot, '#9aa0a6');
-    b.box(x + rotOff(-240, -120, rot)[0], y0 + 105, z + rotOff(-240, -120, rot)[1], 300, 210, 270, rot + 0.3, '#8f959c');
-    b.cone(x + rotOff(510, -210, rot)[0], y0 + 120, z + rotOff(510, -210, rot)[1], 255, 240, '#7d838a', rng() * 3);
-  }
   var done, guard, x, z, ang, cl2, rad;
   /* mines by the massifs: stone hut + timbered black mouth facing the mountain (660 = 44 x 15) */
   done = 0; guard = 0;
@@ -880,7 +871,6 @@ function buildDecorations(v, grid, group){
     b.box(x + fx * 420, my + 510, z + fz * 420, 570, 105, 90, rotIn, '#6b5136');
     b.box(x + fx * 420 + px * 270, my + 225, z + fz * 420 + pz * 270, 105, 450, 105, rotIn, '#6b5136');
     b.box(x + fx * 420 - px * 270, my + 225, z + fz * 420 - pz * 270, 105, 450, 105, rotIn, '#6b5136');
-    b.cone(x + px * 510, my + 150, z + pz * 510, 300, 300, '#7d838a', rng() * 3);
     done++;
   }
   /* caves: dark mouths cut into the steep faces (450 = 30 x 15) */
@@ -897,9 +887,6 @@ function buildDecorations(v, grid, group){
     var rotO = Math.PI / 2 - ang; /* mouth faces outward */
     b.box(x, cy2 + 330, z, 780, 960, 270, rotO, '#0b0d10');
     b.box(x, cy2 + 840, z, 990, 150, 300, rotO, '#6f757c');
-    var ops = Math.cos(rotO), osz = -Math.sin(rotO);
-    b.add(GEO.dode, x + ops * 450, cy2 + 210, z + osz * 450, 690, 570, 600, '#7d838a', [rng() * 0.5, rng() * 3, 0]);
-    b.add(GEO.dode, x - ops * 450, cy2 + 180, z - osz * 450, 600, 510, 540, '#8f959c', [0, rng() * 3, rng() * 0.5]);
     done++;
   }
   /* wells by every lake shore (oasis wells included) (840 = 56 x 15) */
@@ -921,70 +908,241 @@ function buildDecorations(v, grid, group){
     b.prism(x, wy + 510, z, 630, 240, 480, '#6b5136', wrot);
     done++;
   }
-  /* lumberjack huts deep in the groves (720 = 48 x 15) */
-  done = 0; guard = 0;
-  while (done < 720 && guard++ < 36000){
-    x = (rng() * 2 - 1) * (HALF - 6000); z = (rng() * 2 - 1) * (HALF - 6000);
-    var lenv = envAt(grid, x, z);
-    if (lenv.y < 26 || lenv.y > 41600) continue;
-    if (WT.classifyBiome(lenv) !== 'forest' || (lenv.grove || 0) < 0.48) continue;
-    if (nearCity(x, z, 1950) || slopeAt(grid, x, z) > 3.2) continue;
-    var lrot = rng() * Math.PI * 2;
-    hut(x, z, lrot, 690, 570, 510, '#8a6a45', '#5d4c36');
-    for (var lg2 = 0; lg2 < 3; lg2++) /* log pile */
-      b.add(GEO.cyl, x + Math.sin(lrot) * 510, lenv.y + 120 + lg2 * 180, z + Math.cos(lrot) * 510, 180, 510, 180, '#a08458', [Math.PI / 2, 0, lrot]);
-    b.cyl(x + Math.sin(lrot) * 450 - 240, lenv.y + 105, z + Math.cos(lrot) * 450, 165, 210, '#8a6a45', true); /* stump */
-    done++;
-  }
-  /* fishermen: huts + jetties + boats on lake shores and the sea coast */
-  function fisherman(x, z, aDir){ /* aDir: angle toward the water */
-    var y0 = gy(x, z), rot = Math.PI / 2 - aDir;
-    hut(x, z, rot, 630, 510, 480, '#a08b6a', '#6b5a44');
-    var dx = Math.cos(aDir), dz = Math.sin(aDir);
-    b.box(x + dx * 540, 2.4 * HSF, z + dz * 540, 240, 60, 1110, rot, '#7d6244'); /* jetty */
-    b.box(x + dx * 1230, 2.2 * HSF, z + dz * 1230, 330, 165, 840, rot, '#8a6a45'); /* boat hull */
-    b.prism(x + dx * 1230, 9 * HSF, z + dz * 1230, 240, 180, 630, '#6b5136', rot);
-  }
-  done = 0; guard = 0;
-  while (done < 330 && guard++ < 13500){ /* lake fishermen: 22 x 15 */
-    var L2 = WT.LAKES[Math.floor(rng() * WT.LAKES.length)];
-    ang = rng() * Math.PI * 2; rad = L2.r * (1.05 + rng() * 0.3);
-    x = L2.x + Math.cos(ang) * rad; z = L2.z + Math.sin(ang) * rad;
-    if (Math.abs(x) > HALF - 5250 || Math.abs(z) > HALF - 5250) continue;
-    if (gy(x, z) < 16 || gy(x, z) > 41600 || nearCity(x, z, 1950)) continue;
-    fisherman(x, z, Math.atan2(L2.z - z, L2.x - x));
-    done++;
-  }
-  done = 0; guard = 0;
-  while (done < 270 && guard++ < 450){ /* sea-coast fishermen: 18 x 15 */
-    var side = Math.floor(rng() * 4), tt = (rng() * 2 - 1) * (HALF - 7500);
-    var sx = side === 0 ? tt : side === 1 ? HALF - 7500 : side === 2 ? tt : -(HALF - 7500);
-    var sz = side === 0 ? -(HALF - 7500) : side === 1 ? tt : side === 2 ? HALF - 7500 : tt;
-    var dl = Math.hypot(sx, sz) || 1, ux = -sx / dl, uz = -sz / dl, foundP = null;
-    for (var stp2 = 0; stp2 < 60; stp2++){
-      var px2 = sx + ux * stp2 * 1050, pz2 = sz + uz * stp2 * 1050, py2 = gy(px2, pz2);
-      if (py2 > 24 && py2 < 1200){ foundP = [px2, pz2]; break; }
+  /* ===== profession buildings (user): five each, distinct shapes, x3 size ===== */
+  /* LUMBERJACK log lodge: walls of stacked horizontal logs, steep roof,
+     chimney, porch, log pile, sawbuck, and the axe stuck in its stump. */
+  function logLodge(x, z, rot){
+    var y0 = gy(x, z), W = 2070, D = 1710, H = 1530, logR = 150, rows = 5, li;
+    for (li = 0; li < rows; li++){
+      var ly = y0 + logR + li * (H - logR * 2) / (rows - 1);
+      var colA = li % 2 ? '#8a6a45' : '#966f47', colB = li % 2 ? '#7d5f3c' : '#8a6a45';
+      var oF = rotOff(0, -D / 2, rot), oBk = rotOff(0, D / 2, rot);
+      b.add(GEO.cyl, x + oF[0], ly, z + oF[1], logR * 2, W + logR * 2, logR * 2, colA, [0, rot, Math.PI / 2]);
+      b.add(GEO.cyl, x + oBk[0], ly, z + oBk[1], logR * 2, W + logR * 2, logR * 2, colA, [0, rot, Math.PI / 2]);
+      var oL = rotOff(-W / 2, 0, rot), oR = rotOff(W / 2, 0, rot);
+      b.add(GEO.cyl, x + oL[0], ly, z + oL[1], logR * 2, D + logR, logR * 2, colB, [Math.PI / 2, 0, -rot]);
+      b.add(GEO.cyl, x + oR[0], ly, z + oR[1], logR * 2, D + logR, logR * 2, colB, [Math.PI / 2, 0, -rot]);
     }
-    if (!foundP || nearCity(foundP[0], foundP[1], 1950)) continue;
-    fisherman(foundP[0], foundP[1], Math.atan2(-uz, -ux));
-    done++;
+    b.prism(x, y0 + H + H * 0.30, z, W * 1.28, H * 0.60, D * 1.28, '#5d4c36', rot); /* steep roof */
+    var chO = rotOff(W * 0.28, -D * 0.18, rot);
+    b.box(x + chO[0], y0 + H + 620, z + chO[1], 370, 1250, 370, rot, '#8f959c'); /* stone chimney */
+    b.box(x + chO[0], y0 + H + 1290, z + chO[1], 500, 110, 500, rot, '#6f757c');
+    /* porch on the front (+local Z) */
+    var pF = rotOff(0, D / 2 + 330, rot);
+    b.box(x + pF[0], y0 + 180, z + pF[1], W * 0.72, 110, 660, rot, '#7d6244');
+    [-1, 1].forEach(function(sg3){
+      var pp = rotOff(sg3 * W * 0.32, D / 2 + 600, rot);
+      b.cyl(x + pp[0], y0 + 800, z + pp[1], 95, 1600, '#6b5136', true);
+    });
+    var pR = rotOff(0, D / 2 + 300, rot);
+    b.box(x + pR[0], y0 + 1660, z + pR[1], W * 0.80, 130, 980, rot, '#5d4c36');
+    var dO = rotOff(0, D / 2 + 10, rot);
+    b.box(x + dO[0], y0 + 560, z + dO[1], 430, 1000, 60, rot, '#2e2115'); /* door */
+    /* woodpile against the right wall: stacked logs, ends out */
+    for (var wr = 0; wr < 3; wr++) for (var wc = 0; wc < 4; wc++){
+      var wo = rotOff(W / 2 + 280 + wr * 310, -520 + wc * 340, rot);
+      b.add(GEO.cyl, x + wo[0], y0 + 170 + wr * 290, z + wo[1], 300, 860, 300,
+        (wr + wc) % 2 ? '#a08458' : '#96754e', [0, rot, Math.PI / 2]);
+    }
+    /* sawbuck with a log ready for sawing, front-left */
+    var sbBase = rotOff(-W / 2 - 520, 240, rot);
+    [-520, 520].forEach(function(along){
+      var lo = rotOff(-W / 2 - 520 + along * 0.0, 240 + along, rot);
+      b.add(GEO.box, x + lo[0], y0 + 420, z + lo[1], 110, 950, 110, '#6b5136', [0.62, rot, 0.42]);
+      b.add(GEO.box, x + lo[0], y0 + 420, z + lo[1], 110, 950, 110, '#6b5136', [-0.62, rot, -0.42]);
+    });
+    var sbLog = rotOff(-W / 2 - 520, 240, rot);
+    b.add(GEO.cyl, x + sbLog[0], y0 + 840, z + sbLog[1], 340, 1700, 340, '#b08c5a', [Math.PI / 2, 0, -rot]);
+    /* THE AXE stuck in its stump by the porch (user: the woodcutter's tool) */
+    var stO = rotOff(-W * 0.36, D / 2 + 560, rot);
+    var stX = x + stO[0], stZ = z + stO[1], stY = gy(stX, stZ);
+    b.cyl(stX, stY + 270, stZ, 440, 540, '#8a6a45', true); /* stump */
+    b.cyl(stX, stY + 555, stZ, 350, 30, '#c8a878', true); /* fresh-cut top */
+    var axTop = rotOff(-W * 0.36 + 210, D / 2 + 560 - 150, rot);
+    b.add(GEO.cyl, x + axTop[0], stY + 950, z + axTop[1], 58, 1050, 58, '#a08458', [0.52, rot, 0.38]); /* handle */
+    var axHead = rotOff(-W * 0.36 + 430, D / 2 + 560 - 330, rot);
+    b.add(GEO.box, x + axHead[0], stY + 1250, z + axHead[1], 380, 260, 90, '#565d64', [0.3, rot + 0.5, 0.2]); /* axe head */
+    /* split rounds beside the stump */
+    for (var sr2 = 0; sr2 < 3; sr2++){
+      var so3 = rotOff(-W * 0.36 + 520 + sr2 * 150, D / 2 + 700 - sr2 * 210, rot);
+      b.cyl(x + so3[0], gy(x + so3[0], z + so3[1]) + 160, z + so3[1], 160, 320, '#b08c5a', true);
+    }
   }
-  /* exactly SEVENTY-FIVE great boulders (5 x 15), each with its stonecutter's shed (user) */
-  for (var bi = 0; bi < 75; bi++){
-    var cl3 = WT.CLUSTERS[bi % WT.CLUSTERS.length];
-    var a3 = bi * 2.399963 + (bi % WT.CLUSTERS.length) * 0.7;
-    var radF = 1.35 + (Math.floor(bi / WT.CLUSTERS.length) % 4) * 0.22;
-    var bx3 = clamp(cl3.x + Math.cos(a3) * cl3.core * radF, -(HALF - 9000), HALF - 9000);
-    var bz3 = clamp(cl3.z + Math.sin(a3) * cl3.core * radF, -(HALF - 9000), HALF - 9000);
+  /* the lodge's own tree grove (user: a cluster of trees so it reads as a woodcutter's) */
+  function plantGrove(x, z, count){
+    var greens = ['#2a5a28', '#356b2f', '#40702f', '#2f6430'];
+    for (var ti = 0; ti < count; ti++){
+      var a = rng() * Math.PI * 2, rad = 2700 + rng() * 5400;
+      var px4 = x + Math.cos(a) * rad, pz4 = z + Math.sin(a) * rad;
+      if (Math.abs(px4) > HALF - 450 || Math.abs(pz4) > HALF - 450) continue;
+      var ty4 = gy(px4, pz4);
+      if (ty4 < 20 || ty4 > 41600) continue;
+      var pineT = rng() < 0.62;
+      b.cyl(px4, ty4 + 850, pz4, 150, 1700, '#5d4c36', true);
+      var gc = greens[Math.floor(rng() * greens.length)];
+      if (pineT){
+        b.cone(px4, ty4 + 2500, pz4, 1150, 2300, gc, rng() * 3);
+        b.cone(px4, ty4 + 3900, pz4, 800, 1700, gc, rng() * 3);
+      } else {
+        b.add(GEO.dode, px4, ty4 + 2700, pz4, 2200, 1750, 2200, gc, [rng() * 0.4, rng() * 3, 0]);
+        b.add(GEO.dode, px4 + 700, ty4 + 3400, pz4 - 500, 1400, 1100, 1400, gc, [0, rng() * 3, rng() * 0.3]);
+      }
+    }
+  }
+  /* exactly FIVE lumberjack lodges, at the map edges, each with its grove */
+  (function(){
+    var spots = [], placedL = 0, guardL = 0;
+    while (placedL < 5 && guardL++ < 20000){
+      var sideL = Math.floor(rng() * 4), alongL = (rng() * 2 - 1) * (HALF - 9000), insetL = 15000 + rng() * 45000;
+      var lx2 = sideL === 1 ? HALF - insetL : sideL === 3 ? -(HALF - insetL) : alongL;
+      var lz2 = sideL === 0 ? -(HALF - insetL) : sideL === 2 ? HALF - insetL : alongL;
+      var lenv2 = envAt(grid, lx2, lz2);
+      if (lenv2.y < 26 || lenv2.y > 41600) continue;
+      var lb = WT.classifyBiome(lenv2);
+      if (lb !== 'forest' && lb !== 'grassland' && lb !== 'savanna') continue;
+      if (nearCity(lx2, lz2, 6000) || slopeAt(grid, lx2, lz2) > 3.2) continue;
+      var tooCloseL = false;
+      for (var si5 = 0; si5 < spots.length; si5++)
+        if (Math.hypot(spots[si5][0] - lx2, spots[si5][1] - lz2) < 60000) tooCloseL = true;
+      if (tooCloseL) continue;
+      logLodge(lx2, lz2, rng() * Math.PI * 2);
+      plantGrove(lx2, lz2, 18);
+      spots.push([lx2, lz2]); placedL++;
+    }
+  })();
+
+  /* FISHERMAN's stilt house: half over the water, deck on piles, dock with
+     fishing rods reaching out, and his boat floating beyond the dock end. */
+  function fishermanHouse(x, z, aDir){ /* aDir: toward the water (lake centre) */
+    var rot = Math.PI / 2 - aDir;
+    var dx = Math.cos(aDir), dz = Math.sin(aDir), px = dz, pz = -dx;
+    var W = 1890, D = 1530, H = 1440, floorY = 700;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]].forEach(function(cn){
+      var off = rotOff(cn[0] * (W / 2 - 170), cn[1] * (D / 2 - 170), rot);
+      var gx5 = x + off[0], gz5 = z + off[1];
+      var bot5 = Math.min(gy(gx5, gz5), 0) - 420, hh5 = floorY - bot5;
+      b.cyl(gx5, (floorY + bot5) / 2, gz5, 78, hh5, '#6b5136', true); /* stilt piles into the water/ground */
+    });
+    b.box(x, floorY - 60, z, W + 320, 120, D + 320, rot, '#8a6a45'); /* deck platform */
+    b.box(x, floorY + H / 2, z, W, H, D, rot, '#cbb693'); /* walls */
+    b.box(x + dx * (D / 2 + 12), floorY + H * 0.42, z + dz * (D / 2 + 12), 340, 780, 30, rot, '#3a2d1e'); /* door to the dock */
+    [-1, 1].forEach(function(sg4){
+      b.box(x + dx * (D / 2 + 12) + px * sg4 * 500, floorY + H * 0.58, z + dz * (D / 2 + 12) + pz * sg4 * 500, 320, 320, 30, rot, '#ffd97a'); /* lit windows */
+    });
+    [-1, 1].forEach(function(sg5t){
+      b.box(x + px * sg5t * (W / 2 + 12), floorY + H * 0.58, z + pz * sg5t * (W / 2 + 12), 30, 320, 320, rot, '#ffd97a');
+    });
+    b.prism(x, floorY + H + H * 0.29, z, W * 1.3, H * 0.58, D * 1.3, '#6b5a44', rot); /* roof */
+    var chO2 = rotOff(W * 0.26, -D * 0.15, rot);
+    b.box(x + chO2[0], floorY + H + 480, z + chO2[1], 300, 900, 300, rot, '#8f959c');
+    /* DOCK: attached to the house front, plank segments on posts into the water */
+    var dockY = floorY - 180, dockEndD = D / 2 + 360 + 3 * 720 + 360;
+    for (var ds2 = 0; ds2 < 4; ds2++){
+      var segD = D / 2 + 360 + ds2 * 720;
+      var dcx = x + dx * segD, dcz = z + dz * segD;
+      b.box(dcx, dockY, dcz, 780, 110, 720, rot, '#7d6244');
+      [-1, 1].forEach(function(sg6){
+        var pcx = dcx + dx * 330 + px * sg6 * 340, pcz = dcz + dz * 330 + pz * sg6 * 340;
+        var pTop = dockY - 40, pBot = Math.min(gy(pcx, pcz), 0) - 380;
+        b.cyl(pcx, (pTop + pBot) / 2, pcz, 72, pTop - pBot, '#6b5136', true);
+      });
+    }
+    /* crates + barrel on the first dock segment */
+    b.box(x + dx * (D / 2 + 420) - px * 180, dockY + 200, z + dz * (D / 2 + 420) - pz * 180, 380, 380, 380, rot, '#96754e');
+    b.cyl(x + dx * (D / 2 + 760) - px * 170, dockY + 240, z + dz * (D / 2 + 760) - pz * 170, 170, 480, '#7d6244', true);
+    /* FISHING RODS along the dock's right edge, lines out over the water (user) */
+    for (var rd = 0; rd < 3; rd++){
+      var rdD = D / 2 + 540 + rd * 760;
+      var rbx = x + dx * rdD + px * 330, rbz = z + dz * rdD + pz * 330;
+      b.add(GEO.cyl, rbx + dx * 368, dockY + 355, rbz + dz * 368, 27, 990, 27, '#4a3826', [0, Math.PI - aDir, 0.85]);
+      b.box(rbx + dx * 90, dockY + 150, rbz + dz * 90, 110, 150, 110, rot, '#2e2115'); /* reel block */
+      b.ball(rbx + dx * 720, dockY + 430, rbz + dz * 720, 42, 1, '#e8643c'); /* float on the line */
+    }
+    /* dock-end lantern post */
+    var leX = x + dx * dockEndD + px * 320, leZ = z + dz * dockEndD + pz * 320;
+    b.cyl(leX, dockY + 420, leZ, 55, 840, '#6b5136', true);
+    b.ball(leX, dockY + 920, leZ, 95, 1, '#ffd97a');
+    /* THE BOAT, floating in the water beyond the dock end (user) */
+    var boatX = x + dx * (dockEndD + 1450), boatZ = z + dz * (dockEndD + 1450);
+    b.box(boatX, 120, boatZ, 640, 470, 1680, rot, '#8a6a45'); /* hull, waterline through its middle */
+    b.box(boatX, 370, boatZ, 720, 75, 1760, rot, '#6b5136'); /* gunwale rim */
+    [-400, 400].forEach(function(bo){
+      b.box(boatX + dx * bo, 300, boatZ + dz * bo, 560, 60, 200, rot, '#75593a'); /* benches */
+    });
+    b.cyl(boatX, 370 + 820, boatZ, 48, 1640, '#6b5136', true); /* mast */
+    b.box(boatX + px * 130, 620, boatZ, 70, 70, 1150, rot, '#5d4c36'); /* furled sail boom */
+    b.add(GEO.cyl, boatX + px * 430, 240, boatZ + pz * 430, 34, 1050, 34, '#a08458', [0.85, Math.PI - aDir, 0.3]); /* trailing oar */
+    /* coiled net + bucket on the foredeck */
+    b.add(GEO.dode, boatX + dx * 560 - px * 120, 430, boatZ + dz * 560 - pz * 120, 380, 200, 380, '#5a6b52', [0, rng() * 3, 0]);
+    b.cyl(boatX - dx * 600 + px * 150, 500, boatZ - dz * 600 + pz * 150, 130, 260, '#565d64', true);
+  }
+  /* exactly FIVE fishermen — one stilt house per lake */
+  WT.LAKES.forEach(function(L, li){
+    var placedF = false;
+    for (var att2 = 0; att2 < 260 && !placedF; att2++){
+      var a0 = li * 1.37 + att2 * 0.41, fx2 = null, fz2 = null;
+      for (var rr3 = L.r * 0.25; rr3 < L.r * 1.9; rr3 += L.r / 36){
+        var px3 = L.x + Math.cos(a0) * rr3, pz3 = L.z + Math.sin(a0) * rr3, py3 = gy(px3, pz3);
+        if (py3 > -90 && py3 < 720){ fx2 = px3; fz2 = pz3; break; }
+      }
+      if (fx2 === null || nearCity(fx2, fz2, 6000)) continue;
+      fishermanHouse(fx2, fz2, Math.atan2(L.z - fz2, L.x - fx2));
+      placedF = true;
+    }
+  });
+
+  /* STONECUTTER shelter (x3): open timber shelter, work slab with hammer and
+     chisel laid out, stacks of cut stone — beside his one huge boulder. */
+  function stonecutterSite(x, z, rot){
+    var y0 = gy(x, z);
+    [[-1170, -810], [1170, -810], [-1170, 810], [1170, 810]].forEach(function(o){
+      var p = rotOff(o[0], o[1], rot);
+      b.box(x + p[0], y0 + 765, z + p[1], 315, 1530, 315, rot, '#6b5136');
+    });
+    b.box(x, y0 + 1620, z, 2970, 270, 2160, rot, '#5d4c36'); /* slab roof */
+    var bwO = rotOff(0, -810, rot);
+    b.box(x + bwO[0], y0 + 470, z + bwO[1], 2340, 940, 130, rot, '#7d6a4e'); /* half plank back wall */
+    /* work slab with the stonecutter's tools laid out (user) */
+    var slO = rotOff(-480, 260, rot), slX = x + slO[0], slZ = z + slO[1], slY = gy(slX, slZ);
+    b.box(slX, slY + 190, slZ, 1620, 380, 1140, rot, '#9aa0a6');
+    var hmO = rotOff(-480 + 180, 260 - 120, rot);
+    b.add(GEO.cyl, x + hmO[0], slY + 620, z + hmO[1], 58, 820, 58, '#a08458', [0.45, rot, 0.5]); /* hammer handle */
+    var hhO = rotOff(-480 + 470, 260 - 340, rot);
+    b.add(GEO.box, x + hhO[0], slY + 860, z + hhO[1], 440, 260, 230, '#4c5157', [0.3, rot + 0.4, 0.25]); /* hammer head */
+    var chO3 = rotOff(-480 - 320, 260 + 210, rot);
+    b.add(GEO.cyl, x + chO3[0], slY + 580, z + chO3[1], 72, 680, 72, '#565d64', [1.05, rot, 0.25]); /* chisel */
+    /* stacks of cut stone + a half-carved block */
+    var bkO = rotOff(1260, 180, rot);
+    b.box(x + bkO[0], y0 + 230, z + bkO[1], 720, 460, 560, rot, '#a7adb4');
+    b.box(x + bkO[0], y0 + 690, z + bkO[1], 660, 440, 520, rot + 0.12, '#9aa0a6');
+    var bk2O = rotOff(1330, -330, rot);
+    b.box(x + bk2O[0], y0 + 230, z + bk2O[1], 700, 460, 540, rot - 0.18, '#8f959c');
+    var hbO = rotOff(260, 1010, rot);
+    b.box(x + hbO[0], y0 + 420, z + hbO[1], 1150, 840, 830, rot + 0.3, '#a7adb4');
+    b.box(x + hbO[0] + rotOff(180, 0, rot)[0], y0 + 950, z + hbO[1] + rotOff(180, 0, rot)[1], 620, 260, 560, rot + 0.3, '#9aa0a6');
+    /* stone chips scattered at the worksite (the ONLY loose stones in the wild) */
+    for (var chip = 0; chip < 5; chip++){
+      var co = rotOff(-700 + rng() * 1700, 500 + rng() * 700, rot);
+      b.add(GEO.dode, x + co[0], gy(x + co[0], z + co[1]) + 90, z + co[1], 260, 170, 240, '#8f959c', [0, rng() * 3, 0]);
+    }
+  }
+  /* exactly FIVE stonecutters: one HUGE boulder each, standing clear of the shed */
+  [0, 2, 4, 6, 8].forEach(function(ci, idx){
+    var cl3 = WT.CLUSTERS[ci];
+    var a3 = idx * 1.93 + 0.7;
+    var bx3 = clamp(cl3.x + Math.cos(a3) * cl3.core * 1.55, -(HALF - 12000), HALF - 12000);
+    var bz3 = clamp(cl3.z + Math.sin(a3) * cl3.core * 1.55, -(HALF - 12000), HALF - 12000);
     var by3 = gy(bx3, bz3);
-    b.add(GEO.dode, bx3, by3 + 780, bz3, 2325, 1725, 2100, '#8f959c', [rng() * 0.5, rng() * 3, rng() * 0.5]);
-    b.add(GEO.dode, bx3 + 1650, by3 + 270, bz3 + 900, 930, 690, 840, '#7d838a', [0, rng() * 3, 0]);
-    var so = rotOff(2550, 600, a3), so2 = rotOff(-2850, -900, a3);
-    if (!nearCity(bx3 + so[0], bz3 + so[1], 1950)) quarryShed(bx3 + so[0], bz3 + so[1], rng() * Math.PI);
-    else if (!nearCity(bx3 + so2[0], bz3 + so2[1], 1950)) quarryShed(bx3 + so2[0], bz3 + so2[1], rng() * Math.PI); /* every stone keeps its shed */
-    b.box(bx3 + rotOff(-900, 1350, a3)[0], by3 + 210, bz3 + rotOff(-900, 1350, a3)[1], 660, 420, 510, a3, '#a7adb4');
-    b.box(bx3 + rotOff(-150, 1650, a3)[0], by3 + 150, bz3 + rotOff(-150, 1650, a3)[1], 510, 300, 420, a3 + 0.4, '#9aa0a6');
-  }
+    /* the great stone itself (x3 of the old boulder) with a fallen chunk at its foot */
+    b.add(GEO.dode, bx3, by3 + 2280, bz3, 6975, 5175, 6300, '#8f959c', [rng() * 0.5, rng() * 3, rng() * 0.5]);
+    b.add(GEO.dode, bx3 + 4950, by3 + 800, bz3 + 2700, 2790, 2070, 2520, '#7d838a', [0, rng() * 3, 0]);
+    b.box(bx3 + rotOff(-2700, 4050, a3)[0], by3 + 640, bz3 + rotOff(-2700, 4050, a3)[1], 1320, 1280, 1530, a3, '#a7adb4'); /* a cut face already squared off it */
+    /* his shelter stands CLEAR of the stone (~8000 away — never glued to it) */
+    var so = rotOff(7600, 2600, a3), so2 = rotOff(-8000, -2800, a3);
+    var sx9 = bx3 + so[0], sz9 = bz3 + so[1];
+    if (nearCity(sx9, sz9, 6000) || Math.abs(sx9) > HALF - 6000 || Math.abs(sz9) > HALF - 6000){ sx9 = bx3 + so2[0]; sz9 = bz3 + so2[1]; }
+    stonecutterSite(clamp(sx9, -(HALF - 6000), HALF - 6000), clamp(sz9, -(HALF - 6000), HALF - 6000), rng() * Math.PI);
+  });
   var mesh = b.build(MAT.vc);
   mesh.name = 'decorations';
   group.add(mesh);
@@ -1109,20 +1267,7 @@ function buildVegetation(v, sites){
       pushTree(palm, gx2, env2.y, gz2, s2 * 0.95, 100);
     }
   }
-  var rockAttempts = q.rocks * 4;
-  for (var ra = 0; ra < rockAttempts && rocks.length < q.rocks; ra++){
-    var rx = (rng() * 2 - 1) * (HALF - 120), rz = (rng() * 2 - 1) * (HALF - 120);
-    var renv = envAt(grid, rx, rz);
-    if (renv.y < 18) continue;
-    var rbiome = WT.classifyBiome(renv);
-    var p = (rbiome === 'mountain' || rbiome === 'rockyDesert') ? 0.6 :
-      (renv.mountain > 0.25 || slopeAt(grid, rx, rz) > 2.0) ? 0.4 : 0.10;
-    if (rng() > p) continue;
-    if (nearSite(rx, rz)) continue;
-    var rs = (3.6 + rng() * 15.6) * SCW;
-    rocks.push({ x: rx, y: renv.y + rs * 0.18, z: rz, rot: rng() * 6.28, tilt: rng() * 0.6, tilt2: rng() * 0.6,
-      sx: rs * (0.7 + rng() * 0.8), sy: rs * (0.55 + rng() * 0.7), sz: rs * (0.7 + rng() * 0.8) });
-  }
+  /* no scattered stones in the wild (user): loose rock exists ONLY at the five stonecutters' sites */
   var bushAttempts = q.bushes * 6;
   for (var ba = 0; ba < bushAttempts && bushes.length < q.bushes; ba++){
     var bx = (rng() * 2 - 1) * (HALF - 90), bz = (rng() * 2 - 1) * (HALF - 90);
@@ -1326,72 +1471,6 @@ function buildCapitalNear(c, site, tier, style, rng){
         rng() * 3, flowerCols[Math.floor(rng() * flowerCols.length)]);
   });
   b.cyl(fountX, 0.23, fountZ, 1.55, 0.05, '#e8dcc0', true); /* fountain surround disc */
-  /* SQUARE curtain wall on all four sides: battered stone base + upper
-     curtain + wall-walk + merlons (atlas stone blocks, the internal city's
-     merged texBox technique). A real gap is left only at the south gate. */
-  var wallH = 0.85 + tier * 0.22;
-  function wallSeg(cx2, cz2, rotY2, len2){
-    tb.texBox(cx2, wallH * 0.28 + 0.12, cz2, len2, wallH * 0.56, 0.66, rotY2,
-      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
-    tb.texBox(cx2, wallH / 2 + 0.12, cz2, len2, wallH, 0.46, rotY2,
-      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
-    b.box(cx2, wallH + 0.17, cz2, len2, 0.12, 0.68, rotY2, pal.wall2); /* wall-walk */
-    var txv = Math.cos(rotY2), tzv = -Math.sin(rotY2);
-    for (var mo = -1; mo <= 1; mo += 2)
-      b.box(cx2 + txv * mo * len2 * 0.26, wallH + 0.36, cz2 + tzv * mo * len2 * 0.26,
-        len2 * 0.34, 0.30, 0.20, rotY2, pal.wall2); /* merlon */
-  }
-  var squareSides = [
-    { rot: 0, cx: 0, cz: S, gate: true },            /* south */
-    { rot: Math.PI / 2, cx: S, cz: 0 },              /* east */
-    { rot: Math.PI, cx: 0, cz: -S },                 /* north */
-    { rot: -Math.PI / 2, cx: -S, cz: 0 },            /* west */
-  ];
-  var segLen = 2 * S / 5;
-  squareSides.forEach(function(side){
-    var stx = Math.cos(side.rot), stz = -Math.sin(side.rot);
-    for (var si3 = 0; si3 < 5; si3++){
-      var off = -S + segLen * (si3 + 0.5);
-      if (side.gate && Math.abs(off) < segLen * 0.75) continue; /* gate gap */
-      wallSeg(side.cx + stx * off, side.cz + stz * off, side.rot, segLen * 1.03);
-    }
-  });
-  /* square-wall towers: corner bastions (big, diamond-set), side mids,
-     and quarter towers on grander cities */
-  function wallTower(x2, z2, big, rot2){
-    var th2 = (1.75 + tier * 0.42) * (big ? 1.3 : 1);
-    tb.texBox(x2, 0.40, z2, big ? 1.35 : 1.05, 0.8, big ? 1.35 : 1.05, rot2 || 0,
-      ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
-    b.cyl(x2, th2 / 2 + 0.15, z2, big ? 0.62 : 0.52, th2, pal.wall, true);
-    b.cyl(x2, th2 + 0.02, z2, big ? 0.80 : 0.68, 0.26, pal.wall2, true); /* machicolation */
-    b.cone(x2, th2 + 0.62, z2, big ? 0.95 : 0.80, 0.95, style === 'snow' ? pal.roof2 : pal.roof, rot2 || 0);
-    b.ball(x2, th2 + 1.16, z2, 0.11, 1, GOLD);
-    lantern(x2, th2 + 1.16, z2, 0.15);
-  }
-  [[-S, -S], [S, -S], [S, S], [-S, S]].forEach(function(cp){ wallTower(cp[0], cp[1], true, Math.PI / 4); });
-  wallTower(0, -S, false, 0);
-  wallTower(S, 0, false, Math.PI / 2);
-  wallTower(-S, 0, false, -Math.PI / 2);
-  if (tier >= 2){
-    [-0.62, 0.62].forEach(function(fq){
-      wallTower(fq * S, S, false, 0); /* south quarters flank the gate */
-      wallTower(fq * S, -S, false, 0);
-      wallTower(S, fq * S, false, Math.PI / 2);
-      wallTower(-S, fq * S, false, Math.PI / 2);
-    });
-  }
-  /* grand south gate: twin beacon towers, lintel, gold trim, portcullis, steps */
-  b.cyl(-1.8, 1.5, S, 0.64, 2.7, pal.wall, true);
-  b.cyl(1.8, 1.5, S, 0.64, 2.7, pal.wall, true);
-  b.cone(-1.8, 3.35, S, 0.85, 1.0, pal.roof, 0);
-  b.cone(1.8, 3.35, S, 0.85, 1.0, pal.roof, 0);
-  lantern(-1.8, 3.95, S, 0.17); lantern(1.8, 3.95, S, 0.17);
-  tb.texBox(0, 2.62, S, 4.6, 0.72, 0.8, 0, facade, ROOF_CELL.stone, tint, K);
-  b.box(0, 2.20, S + 0.42, 4.6, 0.14, 0.08, 0, GOLD);
-  b.box(0, 1.05, S - 0.28, 1.7, 2.1, 0.14, 0, '#241f1a');
-  b.box(0, 2.62, S + 0.46, 1.9, 0.52, 0.07, 0, accent);
-  for (var stp = 0; stp < 3; stp++)
-    b.box(0, 0.10, S + 0.75 + stp * 0.42, 3.4 - stp * 0.5, 0.20, 0.45, 0, pal.plaza);
   /* palace precinct: three stone terraces with gold edge strips */
   tb.texBox(0, 0.32, 0, bw * 1.62, 0.36, bd * 1.62, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
   tb.texBox(0, 0.66, 0, bw * 1.40, 0.34, bd * 1.40, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall, K);
@@ -1509,7 +1588,7 @@ function buildCapitalNear(c, site, tier, style, rng){
       if (street) continue;
       var bx2 = Math.cos(ang) * rings[rg2], bz2 = Math.sin(ang) * rings[rg2];
       if (Math.abs(bx2) < bw * 1.55 && Math.abs(bz2) < bd * 1.05) continue; /* palace precinct */
-      if (Math.abs(bx2) > S - 1.3 || Math.abs(bz2) > S - 1.3) continue; /* inside the square walls */
+      if (Math.abs(bx2) > S - 1.3 || Math.abs(bz2) > S - 1.3) continue; /* inside the city square */
       var fdx = bx2 - fountX, fdz = bz2 - fountZ;
       if (fdx * fdx + fdz * fdz < 4.8) continue; /* fountain clearing */
       var rot = -ang + Math.PI / 2 + (rng() - 0.5) * 0.14;
@@ -1593,8 +1672,9 @@ function buildCapitalNear(c, site, tier, style, rng){
   return { group: g, topY: topY * K };
 }
 function buildCapitalFar(c, site, tier, style, rng){
-  /* Far LOD must still read as a grand walled city: this is what shows at
-     normal map zoom. Same merged-batch + facade-atlas technique, coarser. */
+  /* Far LOD must still read as a grand city: this is what shows at
+     normal map zoom. Same merged-batch + facade-atlas technique, coarser.
+     (No perimeter wall — open city, user v3.6.98.) */
   var pal = STYLES[style];
   var R = 5.6 + tier * 1.15;
   var K = site.R / R;
@@ -1602,31 +1682,9 @@ function buildCapitalFar(c, site, tier, style, rng){
   var accent = c.color || '#b0803a';
   var facade = pickFacade(style, rng);
   var GOLD = '#d9b45c';
-  /* square plaza + curtain-wall slabs with a wall-walk strip on top */
-  var S = R * 0.70;
+  var S = R * 0.70; /* city square half-side (no wall around it) */
   b.box(0, 0.06, 0, S * 2.36, 0.12, S * 2.36, 0, pal.wall2);
   b.box(0, 0.12, 0, S * 2.24, 0.18, S * 2.24, 0, pal.plaza);
-  [[0, S, 0], [S, 0, Math.PI / 2], [0, -S, 0], [-S, 0, Math.PI / 2]].forEach(function(sd2){
-    b.box(sd2[0], 0.72, sd2[1], S * 2.08, 1.15, 0.5, sd2[2], pal.wall2);
-    b.box(sd2[0], 1.36, sd2[1], S * 2.08, 0.14, 0.66, sd2[2], pal.wall);
-  });
-  /* corner bastions + side towers with conical caps and gold beacons */
-  function farTower(tp){
-    var th = (2.0 + tier * 0.4) * (tp[2] ? 1.3 : 1);
-    var tr2 = tp[2] ? Math.PI / 4 : (tp[0] !== 0 ? Math.PI / 2 : 0);
-    b.cyl(tp[0], th / 2 + 0.15, tp[1], tp[2] ? 0.66 : 0.55, th, pal.wall, true);
-    b.cone(tp[0], th + 0.62, tp[1], tp[2] ? 0.98 : 0.82, 0.95, style === 'snow' ? pal.roof2 : pal.roof, tr2);
-    b.ball(tp[0], th + 1.16, tp[1], 0.12, 1, GOLD);
-  }
-  [[-S, -S, 1], [S, -S, 1], [S, S, 1], [-S, S, 1], [0, -S, 0], [S, 0, 0], [-S, 0, 0]].forEach(farTower);
-  if (tier >= 2){
-    [-0.62, 0.62].forEach(function(fq2){
-      [[fq2 * S, S], [fq2 * S, -S], [S, fq2 * S], [-S, fq2 * S]].forEach(function(tp3){ farTower([tp3[0], tp3[1], 0]); });
-    });
-  }
-  /* south gate block with the city banner */
-  b.box(0, 1.1, S, 2.6, 2.2, 0.6, 0, pal.wall);
-  b.box(0, 2.35, S + 0.34, 2.0, 0.55, 0.08, 0, accent);
   /* terraced palace with gold cornice and a tall central spire */
   var bw = 2.5 + tier * 0.5, bh = 2.1 + tier * 0.95;
   tb.texBox(0, 0.45, 0, bw * 1.5, 0.5, bw * 1.38, 0, ROOF_CELL.stone, ROOF_CELL.stone, pal.wall2, K);
@@ -1672,7 +1730,7 @@ function buildCapitalFar(c, site, tier, style, rng){
     var a = rng() * Math.PI * 2, rr3 = R * (0.42 + rng() * 0.46);
     var bx3 = Math.cos(a) * rr3, bz3 = Math.sin(a) * rr3;
     if (Math.abs(bx3) < bw * 1.45 && Math.abs(bz3) < bw * 1.1) continue;
-    if (Math.abs(bx3) > S - 1.1 || Math.abs(bz3) > S - 1.1) continue; /* inside the square walls */
+    if (Math.abs(bx3) > S - 1.1 || Math.abs(bz3) > S - 1.1) continue; /* inside the city square */
     var h3 = 0.9 + rng() * (1.1 + tier * 0.35);
     var w3 = 1.0 + rng() * 1.2;
     var brot = rng() * 3;
@@ -1751,7 +1809,7 @@ function citySites(pts){
   });
 }
 /* attack staging heights follow the grand capitals: aim at palace roofs,
-   orbit above the minarets, flank the assault from outside the walls */
+   orbit above the minarets, flank the assault from outside the city */
 function siteByKey(v, idKey){
   if (!v || !v.citySites || idKey == null) return null;
   for (var k in v.citySites){
@@ -2347,10 +2405,10 @@ function applyDayNight(v, nowMs){
   return dn;
 }
 var CAM_MIN = 1350, CAM_MAX = 207000; /* strategy zoom range on the 432000-wide continent */
-function newRig(v){
+function newRig(v){ /* v3.6.98 camera restructure: tx/tz ALWAYS equal gx/gz outside flights */
   return {
     tx: 0, tz: 0, gx: 0, gz: 0, dist: 36000, gd: 36000, dy: 40,
-    vx: 0, vz: 0, fly: null, dragging: false,
+    fly: null, dragging: false, _dySnap: false, _dyTarget: null, _gyS: null,
     homeDist: 36000, touched: false,
   };
 }
@@ -2374,70 +2432,58 @@ function flyTo(v, gx, gz, dist, ms){
 }
 function rigApply(v, dt){
   var r = v.rig, cam = v.camera;
-  if (r.fly){
-    var k = clamp01((performance.now() - r.fly.t0) / r.fly.dur);
-    var e = k * k * k * (k * (k * 6 - 15) + 10);
-    r.tx = lerp(r.fly.x0, r.fly.x, e);
-    r.tz = lerp(r.fly.z0, r.fly.z, e);
-    r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
-    r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
-    if (k >= 1){ r.dist = r.fly.d; r._dyTarget = v.grid ? heightAt(v.grid, r.fly.x, r.fly.z) : null; r.fly = null; r._dySnap = true; /* flight end: freeze the destination height */ }
-  } else if (dt > 0){
-    /* Pan polish, field-tested frame by frame (user: no tremble, no phantom
-       drift, no sticking): dragging moves goal and camera together 1:1. On
-       release a short, speed-capped glide decays quickly and STOPS dead
-       (velocity zeroed below the threshold) — the camera then holds still
-       forever until the player touches it again. */
-    if (!r.dragging){
-      var spd = Math.hypot(r.vx, r.vz);
-      var maxSpd = Math.max(10800, r.dist * 1.15);
-      if (spd > maxSpd){ r.vx *= maxSpd / spd; r.vz *= maxSpd / spd; spd = maxSpd; }
-      if (spd > Math.max(6, r.dist * 0.004)){
-        r.gx += r.vx * dt; r.gz += r.vz * dt;
-        var decay = Math.exp(-dt * 2.6); r.vx *= decay; r.vz *= decay;
-        rigClamp(v);
-        r.tx = r.gx; r.tz = r.gz;
-      } else { r.vx = 0; r.vz = 0; } /* hard stop: never creeps on its own */
+  dt = Math.min(Math.max(dt || 0, 0), 0.1);
+  /* COMPLETE camera restructure (user: still trembling -> rebuild):
+     - NO inertia/glide anywhere: the camera is exactly where the finger
+       leaves it, forever, until the next input. Phantom drift is impossible
+       by construction (tx==gx is an invariant outside flights).
+     - NO goal-chasing smoothing layers (they fought the drag 1:1 tracking).
+     - All easing (zoom distance, datum re-ground, flight height) advances in
+       fixed <=1/120s substeps, so motion is identical smoothness at 60, 120
+       or 144 Hz displays — "smooth like 120fps" at any refresh rate.
+     - The aim height (dy) changes ONLY on explicit zoom/flight events with a
+       frozen target; any pan cancels it; pure panning never moves it. */
+  var steps = Math.max(1, Math.min(12, Math.ceil(dt * 120)));
+  var h = dt / steps;
+  for (var si = 0; si < steps; si++){
+    if (r.fly){
+      var k = clamp01((performance.now() - r.fly.t0) / r.fly.dur);
+      var e = k * k * k * (k * (k * 6 - 15) + 10); /* smootherstep */
+      r.tx = lerp(r.fly.x0, r.fly.x, e);
+      r.tz = lerp(r.fly.z0, r.fly.z, e);
+      r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
+      r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
+      if (k >= 1){
+        r.dist = r.fly.d; r.gd = r.dist;
+        r._dyTarget = v.grid ? heightAt(v.grid, r.fly.x, r.fly.z) : null; /* freeze destination height */
+        r.fly = null; r._dySnap = true;
+      }
+    } else {
+      var dz2 = r.gd - r.dist;
+      if (Math.abs(dz2) < Math.max(0.6, r.gd * 0.00002)) r.dist = r.gd; /* exact rest */
+      else r.dist += dz2 * (1 - Math.exp(-h * 10));
     }
-    var sp2 = 1 - Math.exp(-dt * 6.0);
-    var sz2 = 1 - Math.exp(-dt * 8.0);
-    r.tx += (r.gx - r.tx) * sp2; r.tz += (r.gz - r.tz) * sp2; r.dist += (r.gd - r.dist) * sz2;
-    if (Math.abs(r.gx - r.tx) < 0.05) r.tx = r.gx;
-    if (Math.abs(r.gz - r.tz) < 0.05) r.tz = r.gz;
-    if (Math.abs(r.gd - r.dist) < 0.05) r.dist = r.gd;
-  }
-  var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
-  /* Camera datum — rewritten after testing the drag pipeline frame by frame
-     (reported tremble + phantom drift near mountains — root causes fixed):
-       1. the old zoom-goal watcher fired mid-flight and mid-glide, keeping a
-          height-ease alive while the player panned -> vertical drift;
-       2. the snap target came from a live slope sample, so it chased terrain;
-       3. AST: any pointerdown now CANCELS a pending snap.
-     New rule: pure panning NEVER moves dy. Re-grounding is an explicit,
-     frozen-target ease (fly-end / instant flight / pinch-end / wheel) that
-     ends cleanly; flights ease along their smoothed path. */
-  var dts = Math.max(dt || 0, 0.001);
-  if (r._gyS == null) r._gyS = gy;
-  r._gyS += (gy - r._gyS) * (1 - Math.exp(-dts * 2.5));
-  if (r.dy == null) r.dy = r._gyS;
-  if (r._dySnap && !r.dragging){
-    if (r._dyTarget == null) r._dyTarget = r._gyS;
-    var dErr = r._dyTarget - r.dy;
-    r.dy += dErr * (1 - Math.exp(-dts * 11));
-    if (Math.abs(dErr) < Math.max(1, Math.abs(r._dyTarget) * 0.003)){ r.dy = r._dyTarget; r._dySnap = false; r._dyTarget = null; }
-  } else if (r.fly && dt > 0){
-    r.dy += (r._gyS - r.dy) * (1 - Math.exp(-dts * 3.5)); /* ease along the flight path, smoothed */
+    var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
+    if (r._gyS == null) r._gyS = gy;
+    r._gyS += (gy - r._gyS) * (1 - Math.exp(-h * 2.5));
+    if (r.dy == null) r.dy = r._gyS;
+    if (r._dySnap && !r.dragging){
+      if (r._dyTarget == null) r._dyTarget = r._gyS;
+      var dErr = r._dyTarget - r.dy;
+      r.dy += dErr * (1 - Math.exp(-h * 11));
+      if (Math.abs(dErr) < Math.max(1, Math.abs(r._dyTarget) * 0.003)){ r.dy = r._dyTarget; r._dySnap = false; r._dyTarget = null; }
+    } else if (r.fly){
+      r.dy += (r._gyS - r.dy) * (1 - Math.exp(-h * 3.5)); /* ease along the flight path, smoothed */
+    }
   }
   var f = smoothstep(1800, CAM_MAX, r.dist);
   var el = lerp(0.97, 0.60, f); /* steep near, shallower overview */
-  var ty = Math.max(r.dy, 0) + 30; /* aim height above the datum */
+  var ty = Math.max(r.dy, 0) + 30;
   cam.position.set(r.tx, ty + r.dist * Math.sin(el), r.tz + r.dist * Math.cos(el));
   cam.lookAt(r.tx, ty, r.tz);
-  /* No terrain legroom anywhere (user-confirmed): the terrain must never
-     raise the camera on its own. If a slope fills the view while zoomed
-     flat against a peak, the player zooms out or flies — their action. */
-  /* Camera shake removed for good (user-confirmed): explosions are light
-     and particles only — the view itself must never tremble. */
+  /* No terrain legroom, no shake: the terrain never raises the camera on its
+     own, and explosions are light/particles/sound only — the view itself
+     must never tremble (user-confirmed repeatedly). */
   cam.near = Math.max(0.5, r.dist * 0.035);
   cam.far = Math.max(540000, r.dist * 7);
   cam.updateProjectionMatrix();
@@ -2453,18 +2499,18 @@ function groundRay(v, clientX, clientY, out, planeY){
 function bindCamera(v){
   var el = v.renderer.domElement;
   var pointers = new Map();
-  var downAt = 0, downPos = null, moved = 0, lastGround = null, pinchD = 0, lastT = 0;
-  var dragPlaneY = 4, pressTimer = 0, pressFired = false; /* plane locked per drag: no pan jitter feedback */
+  var downAt = 0, downPos = null, moved = 0, lastGround = null, pinchD = 0;
+  var dragPlaneY = 0, pressTimer = 0, pressFired = false; /* plane locked per drag: zero feedback jitter */
   function aimPlaneY(){
     var r = v.rig;
-    return Math.max(r.dy || 0, 0) + 30; /* the aim plane (where the camera looks): cursor tracking stays perfectly 1:1 on ANY slope */
+    return Math.max(r.dy || 0, 0) + 30; /* the aim plane (where the camera looks): perfect 1:1 cursor tracking on ANY slope */
   }
   function groundOf(e, py){
     var gy = py != null ? py : aimPlaneY();
     var out = new THREE.Vector3();
     return groundRay(v, e.clientX, e.clientY, out, Math.max(gy, 1)) ? out : null;
   }
-  /* long-press feedback ring on the ground (animated in the main loop) */
+  /* long-press feedback ring on the ground (cancelled on move/release) */
   function startPressRing(){
     cancelPressRing();
     if (!lastGround) return;
@@ -2472,7 +2518,7 @@ function bindCamera(v){
     var mesh = new THREE.Mesh(GEO.ringFlat, new THREE.MeshBasicMaterial({
       color: 0xffd34d, transparent: true, opacity: 0.95, depthWrite: false }));
     mesh.position.set(lastGround.x, gy2 + 16, lastGround.z);
-    mesh.scale.set(135, 1, 135); /* long-press ring x15 */
+    mesh.scale.set(135, 1, 135);
     mesh.renderOrder = 9;
     v.scene.add(mesh);
     v._pressRing = { mesh: mesh, born: performance.now() };
@@ -2490,12 +2536,11 @@ function bindCamera(v){
   el.addEventListener('pointerdown', function(e){
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     v.rig.touched = true; v.rig.dragging = true; v.rig.fly = null;
-    v.rig.vx = 0; v.rig.vz = 0;
-    v.rig._dySnap = false; v.rig._dyTarget = null; /* a pan NEVER inherits pending vertical easing (anti-drift) */
+    v.rig._dySnap = false; v.rig._dyTarget = null; /* a pan NEVER inherits pending vertical easing */
     if (pointers.size === 1){
       downAt = performance.now(); downPos = [e.clientX, e.clientY]; moved = 0;
-      dragPlaneY = aimPlaneY(); /* locked aim plane for the whole drag — no terrain-height feedback, no jitter */
-      lastGround = groundOf(e, dragPlaneY); lastT = e.timeStamp;
+      dragPlaneY = aimPlaneY(); /* locked aim plane for the whole gesture */
+      lastGround = groundOf(e, dragPlaneY);
       /* hold still 600ms -> ground action (relocate/base menu, pick point).
          A quick tap only ever selects cities. */
       pressFired = false;
@@ -2523,12 +2568,13 @@ function bindCamera(v){
       if (pinchD > 0){
         var before = groundOf(mid, dragPlaneY);
         r.gd = clamp(r.gd * pinchD / Math.max(12, d), CAM_MIN, CAM_MAX);
-        r.dist = r.gd;
+        r.dist = r.gd; /* pinch distance is immediate: zero lag, zero drift */
         if (before){
           var after = groundOf(mid, dragPlaneY);
-          if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; r.tx = r.gx; r.tz = r.gz; }
+          if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; }
         }
         rigClamp(v);
+        r.tx = r.gx; r.tz = r.gz;
       }
       pinchD = d;
       return;
@@ -2536,16 +2582,10 @@ function bindCamera(v){
     if (moved < 5) return;
     var cur = groundOf(e, dragPlaneY);
     if (cur && lastGround){
-      var now = e.timeStamp;
-      var dtm = clamp(now - lastT, 24, 120); lastT = now; /* sane time window: no velocity spikes from event bursts */
-      var dxm = clamp(lastGround.x - cur.x, -r.dist * 0.6, r.dist * 0.6);
-      var dzm = clamp(lastGround.z - cur.z, -r.dist * 0.6, r.dist * 0.6);
-      r.gx += dxm; r.gz += dzm;
-      var ivx = dxm / dtm * 1000, ivz = dzm / dtm * 1000, isp = Math.hypot(ivx, ivz);
-      var iCap = Math.max(10800, r.dist * 1.6); /* instantaneous velocity hard-capped before smoothing */
-      if (isp > iCap){ ivx *= iCap / isp; ivz *= iCap / isp; }
-      r.vx = lerp(r.vx, ivx, 0.35);
-      r.vz = lerp(r.vz, ivz, 0.35);
+      /* 1:1 tracking on the locked aim plane — no velocity, no glide, no
+         smoothing lag: the camera is exactly under the finger, always. */
+      r.gx += clamp(lastGround.x - cur.x, -r.dist * 0.6, r.dist * 0.6);
+      r.gz += clamp(lastGround.z - cur.z, -r.dist * 0.6, r.dist * 0.6);
       rigClamp(v);
       r.tx = r.gx; r.tz = r.gz;
     }
@@ -2555,11 +2595,13 @@ function bindCamera(v){
     var wasTap = pointers.size === 1 && moved < 9 && !pressFired && performance.now() - downAt < 600;
     clearTimeout(pressTimer); cancelPressRing();
     pointers.delete(e.pointerId);
-    if (pinchD > 0 && pointers.size < 2){ var rg2 = v.rig; rg2._dySnap = true; rg2._dyTarget = v.grid ? heightAt(v.grid, rg2.gx, rg2.gz) : null; } /* pinch end re-grounds at the gesture point */
+    if (pinchD > 0 && pointers.size < 2){
+      var rg2 = v.rig; /* pinch end re-grounds at the gesture point */
+      rg2._dySnap = true; rg2._dyTarget = v.grid ? heightAt(v.grid, rg2.gx, rg2.gz) : null;
+    }
     if (pointers.size < 2) pinchD = 0;
     if (!pointers.size){
-      v.rig.dragging = false;
-      if (e.timeStamp - lastT > 110){ v.rig.vx = 0; v.rig.vz = 0; }
+      v.rig.dragging = false; /* camera stops instantly, right here, forever */
       lastGround = null;
     }
     if (wasTap) handleTap(v, e.clientX, e.clientY, false);
@@ -2762,7 +2804,7 @@ function doMapEffect(kind, targetId, missileType, opts){
     /* jets sweep in, orbit the target bombing, then head home */
     jets.forEach(function(jj, ji){
       var lt3 = el - 0.5 - ji * 0.4;
-      var orbitR = Math.max(30, targetR * (1.3 + ji * 0.18)); /* outside the square walls */
+      var orbitR = Math.max(30, targetR * (1.3 + ji * 0.18)); /* outside the city square */
       var orbitC = to.clone().add(new THREE.Vector3(0, tOff * 1.6 + 12 + ji * 6, 0)); /* above the minarets */
       var pos = null;
       if (lt3 >= 0 && lt3 < 1.8){
@@ -3199,7 +3241,7 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-9', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-10', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,

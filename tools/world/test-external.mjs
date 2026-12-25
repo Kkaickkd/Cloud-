@@ -126,7 +126,7 @@ ok('إحصاءات العالم: ٦ مواقع (مدن+قاعدة)', stats && st
 ok('تضاريس مقسمة ٦٤ قطعة', stats && stats.chunks === 64);
 ok('أشجار منظمة بثلث العدد القديم تقريبًا (هدف الجودة العالية 4300)', stats && stats.trees > 2500 && stats.trees <= 4300);
 ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
-ok('صخور وشجيرات مثبّتة', stats && stats.rocks > 100 && stats.bushes > 100);
+ok('لا أحجار متناثرة في الخريطة (الحجر عند الحجّارين فقط) وشجيرات مثبّتة', stats && stats.rocks === 0 && stats.bushes > 100);
 
 /* view internals: terrain seams/capitals/proxies real */
 const view = global.ExternalWorld._viewForTest();
@@ -231,11 +231,14 @@ let maxStep = 0;
 for (let di = 1; di < dragSamples.length; di++)
   maxStep = Math.max(maxStep, Math.hypot(dragSamples[di].x - dragSamples[di-1].x, dragSamples[di].z - dragSamples[di-1].z));
 ok(`سحب الكاميرا: كل خطوة إطار محدودة بلا قفزات (أقصى خطوة ${Math.round(maxStep)})`, maxStep > 0 && maxStep < view.rig.dist * 0.2);
+const upTx = view.rig.tx, upTz = view.rig.tz;
 canvas.emit('pointerup', { pointerId: 1, clientX: 150, clientY: 480, timeStamp: performance.now() });
-pump(400); /* ≈6.4s of frames: any glide must be long decayed */
+pump(3);
+ok('لحظة الإفلات: الكاميرا تقف فورًا في مكانها — بلا انزلاق ولا جرف من حالها', view.rig.tx === upTx && view.rig.tz === upTz);
+pump(400); /* ≈6.4s of frames: still perfectly still */
 const restA = { x: view.camera.position.x, y: view.camera.position.y, z: view.camera.position.z, tx: view.rig.tx, tz: view.rig.tz };
 pump(120);
-ok('بعد الإفلات: الكاميرا تتوقف تمامًا ولا تنجرف ولا ترج أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
+ok('بعد الإفلات بثوانٍ: الكاميرا ساكنة تمامًا ولا تنجرف ولا ترج أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
 
 /* highlight migration */
 global.City3D.highlightPoint(5350, 4650);

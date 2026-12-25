@@ -142,6 +142,26 @@ palace levels, attacks and bases are the same data, re-projected.
   mountain>=0.30) still guards creation/relocation/bases, and a startup
   migration moves any legacy stranded city/base to the nearest dry, uncrowded
   cell (preview DB: 7 sea cities + 1 mountain city relocated on boot).
+- Profession buildings rebuilt, city walls removed, camera restructured
+  (v3.6.98): exactly FIVE of each profession building, each with its own
+  distinct x3-sized shape — lumberjack log lodges (stacked-log walls, porch,
+  woodpile, sawbuck, axe stuck in its stump) planted at the map edges inside
+  real tree groves; fishermen's stilt houses half over the water (one per
+  lake) with pile foundations, an attached dock with crates and three fishing
+  rods over the side, a lantern post and a boat floating beyond the dock end;
+  stonecutter shelters (work slab with hammer + chisel laid out, cut-stone
+  stacks, half-carved block) standing CLEAR of one huge ~7000-unit boulder
+  each. All other wild stone is gone: the 75-boulder scatter, mine spoil
+  heaps, cave rubble and the 6000 instanced field rocks are deleted — loose
+  stone now exists only at the five stonecutter sites. The square curtain
+  walls, wall towers and south gates around every capital are removed in both
+  LODs (open cities; the great BORDER wall ringing the whole map stays).
+  Camera rebuilt from scratch per the persistent tremble report: no inertia
+  or glide at all (the camera stops dead where the finger lifts), no
+  goal-chasing smoothing layers, tx==gx invariant outside flights, and every
+  easing integrator substepped at a fixed 120 Hz so motion is equally smooth
+  at any display refresh. Stub asserts now also pin the instant stop on
+  release. (40 external checks.)
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell
