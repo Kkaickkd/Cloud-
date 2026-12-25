@@ -20,7 +20,7 @@ function isSettleableCell(x, y){ return !settleRejection(x, y); }
 function settleCityError(kind){
   return kind === 'mountain'
     ? new HttpError(400, 'لا يمكن السكن فوق الجبل — اختر مكانًا أقل ارتفاعًا', 'relocate_unsettleable')
-    : new HttpError(400, 'لا يمكن بناء مدينة في المحيط — اختر يابسة', 'relocate_unsettleable');
+    : new HttpError(400, 'لا يمكن إنشاء مدينة أو قاعدة في المحيط — اختر يابسة', 'relocate_unsettleable');
 }
 
 const PORT = Number(process.env.PORT || 3000);
@@ -1014,7 +1014,7 @@ function positionFor(cityId){
   // قمة جبلية ولا في المحيط: المحاولة الأولى هي الاشتقاق الأصلي نفسه، وإن
   // وقعت على جبل/ماء نعيد التجزئة حتى نهبط على أرض صالحة للسكن.
   let h = (cityId * 2654435761) >>> 0;
-  for (let attempt = 0; attempt < 240; attempt++){
+  for (let attempt = 0; attempt < 1200; attempt++){
     let x, y;
     if (attempt === 0){
       x = h % WORLD_W;
@@ -1026,7 +1026,7 @@ function positionFor(cityId){
       const s3 = ((s2 >>> 10) ^ (s2 << 7)) >>> 0;
       y = s3 % WORLD_H;
     }
-    if (attempt === 239 || isSettleableCell(x, y)) return { x, y };
+    if (attempt === 1199 || isSettleableCell(x, y)) return { x, y };
   }
 }
 function ensurePosition(city){
@@ -2885,6 +2885,10 @@ route('POST','/api/bases', async (req,res)=>{
         .run(city.id,'base_card','buy',pack.price,'buy-and-create-base-instant',now());
       bought=true;
     }
+    /* لا قاعدة في البحر ولا فوق الجبل — الرفض قبل استهلاك البطاقة (والمعاملة
+       تلغي أي شراء/خصم حدث في نفس الطلب) */
+    const rejB = settleRejection(x, y);
+    if (rejB) throw settleCityError(rejB);
     consumePack(city.id,'base_card');
     db.prepare('INSERT INTO pack_log(city_id,pack_id,action,price,detail,created_at) VALUES(?,?,?,?,?,?)')
       .run(city.id,'base_card','use',pack.price,`create-base (${x},${y})`,now());

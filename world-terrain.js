@@ -8,7 +8,7 @@
 'use strict';
 var GAME_W = 10000, GAME_H = 10000;
 var WORLD_UNITS = 9600, HALF = WORLD_UNITS / 2; /* immense continent: server coords 0..10000 map onto +-4800 world units */
-var SEA_E = 0.32, HEIGHT_SCALE = 120; /* relief inflated for genuinely tall, sharp massifs */
+var SEA_E = 0.32, HEIGHT_SCALE = 120; /* relief inflated for genuinely tall, sharp massifs (peaks ~1000 units, x5) */
 var DEFAULT_SEED = 20251225;
 
 function clamp01(x){ return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -88,12 +88,12 @@ var RIVERS = [
   [[1720,1560],[1540,2180],[1300,2660],[1200,2800],[1420,3460],[1320,4240],[1400,4800]],
 ];
 var LAKES = [
-  { x: 1536,  z: 896,   r: 624, d: 0.52 },  /* central green lake */
-  { x: -672,  z: -2432, r: 480, d: 0.44 },  /* northern (freezes) lake */
-  { x: -2432, z: 2752,  r: 408, d: 0.46 },  /* desert oasis lake */
-  { x: 2848,  z: -1408, r: 528, d: 0.42 },  /* eastern lake */
-  { x: 1200,  z: 2800,  r: 504, d: 0.40 },  /* southern lake */
-];
+  { x: 1536,  z: 896,   r: 624, d: 0.95 },  /* central green lake */
+  { x: -672,  z: -2432, r: 480, d: 0.82 },  /* northern (freezes) lake */
+  { x: -2432, z: 2752,  r: 408, d: 1.30 },  /* desert oasis lake (deep: sits on high ground) */
+  { x: 2848,  z: -1408, r: 528, d: 0.78 },  /* eastern lake */
+  { x: 1200,  z: 2800,  r: 504, d: 0.74 },  /* southern lake */
+]; /* deepened for the raised interior floor so basins still hold water */
 function createField(seed){
   seed = (seed == null ? DEFAULT_SEED : seed) | 0;
   /* river bounding boxes (+wet band) keep sampling cheap on the huge world */
@@ -115,8 +115,8 @@ function createField(seed){
     var w = warp(gx, gz), wx = w[0], wz = w[1];
     /* Rounded-square continent mask with a noise-wobbled coastline */
     var rr = Math.pow(Math.pow(Math.abs(nx), 2.6) + Math.pow(Math.abs(nz), 2.6), 1 / 2.6);
-    rr += (fbm(wx * 0.00125, wz * 0.00125, 3, seed + 11) - 0.5) * 0.24;
-    var landMask = smoothstep(1.14, 0.76, rr);
+    rr += (fbm(wx * 0.00125, wz * 0.00125, 3, seed + 11) - 0.5) * 0.20;
+    var landMask = smoothstep(1.10, 0.72, rr); /* tight coast: the interior is always full land */
     var base = fbm(wx * 0.002625, wz * 0.002625, 5, seed);
     var detail = fbm(wx * 0.0115, wz * 0.0115, 3, seed + 17);
     var hills = fbm(wx * 0.0075, wz * 0.0075, 4, seed + 19) * 0.13;
@@ -143,7 +143,7 @@ function createField(seed){
       if (mv > mountain) mountain = mv;
     }
     mountain = clamp01(mountain);
-    var e = -0.40 + landMask * (0.98 + (base - 0.48) * 0.60 + hills + (detail - 0.5) * 0.10 + mountain * 1.18);
+    var e = -0.40 + landMask * (1.10 + (base - 0.48) * 0.52 + hills + (detail - 0.5) * 0.10 + mountain * 8.0); /* raised floor: interior never dips to sea — water inside is lakes/rivers only; mountain term x5 for ~1000-unit peaks */
     e -= (1 - landMask) * 0.22;
     /* Inland lake basins */
     var lakeInf = 0, lakeDistN = Infinity;
@@ -164,7 +164,7 @@ function createField(seed){
       if (rd2 < riverDist) riverDist = rd2;
     }
     var riverWet = Math.exp(-Math.pow(riverDist / 220, 2));
-    e -= 0.17 * Math.exp(-Math.pow(riverDist / 152, 2)) * landMask;
+    e -= 0.13 * Math.exp(-Math.pow(riverDist / 152, 2)) * landMask;
     /* Moisture: wet east & centre, dry south-west desert belt, wetter near
        water, drier on high ridges. */
     var moistF = fbm(wx * 0.0085, wz * 0.0085 + 60, 4, seed + 31);
@@ -177,7 +177,22 @@ function createField(seed){
        large-scale variation. */
     var tempF = fbm(wx * 0.006, wz * 0.006 + 140, 3, seed + 37);
     var latCool = nz < 0 ? -nz * 1.06 : nz * 0.50;
-    var temp = clamp01(1.09 - latCool - Math.max(0, e - SEA_E) * 0.34 + (tempF - 0.5) * 0.20);
+    var temp = clamp01(1.09 - latCool - clamp01(Math.max(0, e - SEA_E) / 6.5) * 0.38 + (tempF - 0.5) * 0.20);
+    /* Hard biome separation (user-confirmed): desert ONLY in the south-west
+       belt, snow/tundra ONLY in the north. Zone locks are applied to the
+       fields themselves, so vertex colour, classification and vegetation
+       can never disagree or speckle sand/frost into green country. */
+    var wnx = wx / HALF, wnz = wz / HALF;
+    var desertZone = smoothstep(0.10, -0.55, wnx) * smoothstep(-0.15, 0.35, wnz);
+    if (desertZone > 0.01){
+      moisture = lerp(moisture, Math.min(moisture, 0.15), desertZone);
+      temp = lerp(temp, Math.max(temp, 0.74), desertZone);
+    }
+    moisture = lerp(moisture, Math.max(moisture, 0.40), (1 - desertZone) * 0.92);
+    var snowZone = smoothstep(0.05, -0.45, wnz);
+    temp = lerp(temp, Math.min(temp, 0.20), snowZone);
+    var southLock = smoothstep(-0.45, 0.05, wnz);
+    temp = lerp(temp, Math.max(temp, 0.46), southLock);
     return {
       gx: gx, gz: gz, nx: nx, nz: nz, e: e, y: (e - SEA_E) * HEIGHT_SCALE,
       landMask: landMask, mountain: mountain, moisture: moisture, temp: temp,
@@ -197,11 +212,11 @@ function classifyBiome(env){
     return 'ocean';
   }
   if (env.temp < 0.30) return 'snow';
-  if (y > 95 || env.mountain > 0.52) return env.temp < 0.48 ? 'snow' : 'mountain';
+  if (y > 520 || env.mountain > 0.52) return env.temp < 0.34 ? 'snow' : 'mountain';
   if (env.mountain > 0.34) return 'mountain';
   if (y < 1.7 && env.temp > 0.38) return 'beach';
   if (env.temp > 0.50 && env.moisture < 0.30){
-    return env.mountain > 0.16 || y > 40 ? 'rockyDesert' : 'desert';
+    return env.mountain > 0.16 || y > 230 ? 'rockyDesert' : 'desert';
   }
   if (env.temp < 0.44 && env.moisture < 0.52) return 'tundra';
   if (env.moisture >= 0.52) return 'forest';

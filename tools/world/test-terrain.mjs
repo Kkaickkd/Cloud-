@@ -23,7 +23,7 @@ for (let gz = -4800; gz <= 4800; gz += 48) for (let gx = -4800; gx <= 4800; gx +
   counts[biome] = (counts[biome] || 0) + 1; n++;
 }
 const frac = k => (counts[k] || 0) / n;
-ok('كل القيم محدودة والارتفاعات ضمن نطاق معقول', finite && minY < -5 && maxY > 120 && maxY < 300);
+ok('كل القيم محدودة والارتفاعات ضمن نطاق معقول', finite && minY < -5 && maxY > 700 && maxY < 1400 /* peaks ~1000: five times the old massifs */);
 ok('المحيط يشكل نسبة معقولة من العالم', frac('ocean') + frac('frozenSea') > 0.15 && frac('ocean') + frac('frozenSea') < 0.55);
 ok(`وجود غابات خضراء (${(frac('forest') * 100).toFixed(1)}%)`, frac('forest') > 0.10);
 ok(`وجود صحارٍ رملية وصخرية (${((frac('desert') + frac('rockyDesert')) * 100).toFixed(1)}%)`, frac('desert') + frac('rockyDesert') > 0.04);
@@ -35,13 +35,27 @@ ok('وجود شواطئ', frac('beach') > 0.002);
 /* coherent geography: regions where the design puts them */
 const biomeAt = (x, z) => WT.biomeAt(x, z);
 ok('الجنوب الغربي صحراء', ['desert', 'rockyDesert'].includes(biomeAt(-3200, 2720)));
-ok('الشمال متجمد', biomeAt(-960, -4160) === 'snow' || biomeAt(-960, -4160) === 'tundra');
+ok('الشمال متجمد', biomeAt(0, -3200) === 'snow' || biomeAt(0, -3200) === 'tundra');
 ok('الوسط أخضر (غابة/سهل)', ['forest', 'grassland'].includes(biomeAt(600, 400)));
 ok('سلسلة جبال الشمال الغربي جبلية/ثلجية', ['mountain', 'snow'].includes(biomeAt(-2880, -1280)));
 ok('كتلة جبلية شرقية ثانية على بعد طويل (نمط: جبل ثم سهل شاسع ثم جبل)', ['mountain', 'snow'].includes(biomeAt(3520, -360)) && WT.sample(-1200, 600).mountain < 0.05);
 ok('الواحة وسط الصحراء ماء', WT.sample(-2432, 2752).y < 0.35);
 ok('البحيرة الوسطى ماء', WT.sample(1536, 896).y < 0.35);
 ok('الشمال أبرد من الوسط عند نفس الارتفاع التقريبي', WT.sample(-640, -4000).temp < WT.sample(-640, 0).temp);
+/* hard separation: no sand pockets in green country, no frost in the south,
+   and no sea inside the continent — inland water is lakes/rivers only */
+{
+  let badDesert = 0, badSnow = 0, innerSea = 0;
+  for (let gz2 = -4800; gz2 <= 4800; gz2 += 96) for (let gx2 = -4800; gx2 <= 4800; gx2 += 96){
+    const e2 = WT.sample(gx2, gz2), b2 = WT.classifyBiome(e2);
+    if ((b2 === 'desert' || b2 === 'rockyDesert') && !(gx2 < 800 && gz2 > -800)) badDesert++;
+    if (b2 === 'snow' && !(gz2 < 400 || e2.y > 520)) badSnow++;
+    if (Math.abs(gx2) < 3000 && Math.abs(gz2) < 3000 && e2.y < 0 && e2.lakeInf < 0.1 && e2.riverDist > 300) innerSea++;
+  }
+  ok('الصحراء محصورة في الحزام الجنوبي الغربي — لا رمل داخل الخضراء', badDesert === 0);
+  ok('الثلج محصور في الشمال أو القمم العالية جدًا', badSnow === 0);
+  ok('لا بحر داخل القارة — الماء الداخلي بحيرات وأنهار فقط', innerSea === 0);
+}
 
 /* rivers exist as wet carved lines */
 for (const line of WT.RIVERS){

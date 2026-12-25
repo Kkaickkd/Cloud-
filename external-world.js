@@ -583,7 +583,7 @@ function terrainColor(env, slope, outHex){
   if (desertAmt > 0.01){
     _c1.set('#dfc084'); _c2.set('#c7a15e');
     var dune = _c1.lerp(_c2, env.detail);
-    if (env.mountain > 0.16 || env.y > 40) dune.lerp(_c1.set('#a88f66'), 0.45); /* rocky desert */
+    if (env.mountain > 0.16 || env.y > 230) dune.lerp(_c1.set('#a88f66'), 0.45); /* rocky desert */
     _cover.lerp(dune, desertAmt);
   }
   /* tundra: cold and dry only */
@@ -597,7 +597,7 @@ function terrainColor(env, slope, outHex){
     _cover.lerp(_c1.lerp(_c2, env.detail), clamp01(rockAmt));
   }
   /* snow: frozen air or high peaks ONLY (tight band, no green-country bleed) */
-  var snowAmt = Math.max(smoothstep(0.26, 0.18, env.temp), smoothstep(95, 150, env.y));
+  var snowAmt = Math.max(smoothstep(0.26, 0.18, env.temp), smoothstep(560, 780, env.y)); /* snow: frozen air (north) or extreme caps only */
   if (env.y < 1.2) snowAmt *= smoothstep(0.30, 0.24, env.temp);
   if (snowAmt > 0.01) _cover.lerp(_c1.set('#eef4f8'), clamp01(snowAmt));
   /* beach: a strict warm shoreline strip — never sand on inland hills */
@@ -822,13 +822,13 @@ function buildVegetation(v, sites){
       if (roll > cluster * 0.34) continue;
       item = biome === 'savanna' && rng() < 0.25 ? palm : (rng() < 0.3 ? pine : broad);
     } else if (biome === 'snow'){
-      if (roll > cluster * 0.24 || env.y > 95) continue;
+      if (roll > cluster * 0.24 || env.y > 520) continue;
       item = pine; item._snow = true;
     } else if (biome === 'tundra'){
       if (roll > 0.08) continue;
       item = pine; item._snow = rng() < 0.5;
     } else if (biome === 'mountain'){
-      if (roll > cluster * 0.30 || env.y > 95) continue;
+      if (roll > cluster * 0.30 || env.y > 520) continue;
       item = pine;
     } else if (biome === 'desert' || biome === 'rockyDesert'){
       var wet = envAt(grid, gx, gz).lakeInf > 0.25 || WT.field.sample(gx, gz).riverWet > 0.45;
@@ -1927,17 +1927,11 @@ function rigApply(v, dt){
   var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
   var f = smoothstep(40, CAM_MAX, r.dist);
   var el = lerp(0.97, 0.60, f); /* steep near, shallower overview */
-  var ty = Math.max(gy, 0) * 0.55 + 1.5;
+  var ty = Math.max(gy, 0) + 1.5; /* aim at the real ground under the rig — with x5 peaks a scaled-down aim buries the target and the centre tap misses its city */
   cam.position.set(r.tx, ty + r.dist * Math.sin(el), r.tz + r.dist * Math.cos(el));
   cam.lookAt(r.tx, ty, r.tz);
-  if (v._shake > 0.004 && dt > 0){ /* explosion shudder, scaled by closeness */
-    var sa = v._shake * Math.min(2.4, 300 / Math.max(30, r.dist));
-    cam.position.x += (Math.random() - 0.5) * sa;
-    cam.position.y += (Math.random() - 0.5) * sa * 0.7;
-    cam.position.z += (Math.random() - 0.5) * sa;
-    v._shake *= Math.exp(-dt * 2.6);
-    if (v._shake < 0.004) v._shake = 0;
-  }
+  /* Camera shake removed for good (user-confirmed): explosions are light
+     and particles only — the view itself must never tremble. */
   cam.near = Math.max(0.5, r.dist * 0.035);
   cam.far = Math.max(12000, r.dist * 7);
   cam.updateProjectionMatrix();
@@ -1954,11 +1948,35 @@ function bindCamera(v){
   var el = v.renderer.domElement;
   var pointers = new Map();
   var downAt = 0, downPos = null, moved = 0, lastGround = null, pinchD = 0, lastT = 0;
-  function groundOf(e){
+  var dragPlaneY = 4, pressTimer = 0, pressFired = false; /* plane locked per drag: no pan jitter feedback */
+  function groundOf(e, py){
     var r = v.rig;
-    var gy = v.grid ? heightAt(v.grid, r.gx, r.gz) : 4;
+    var gy = py != null ? py : (v.grid ? heightAt(v.grid, r.gx, r.gz) : 4);
     var out = new THREE.Vector3();
     return groundRay(v, e.clientX, e.clientY, out, Math.max(gy, 0.5)) ? out : null;
+  }
+  /* long-press feedback ring on the ground (animated in the main loop) */
+  function startPressRing(){
+    cancelPressRing();
+    if (!lastGround) return;
+    var gy2 = v.grid ? heightAt(v.grid, lastGround.x, lastGround.z) : 4;
+    var mesh = new THREE.Mesh(GEO.ringFlat, new THREE.MeshBasicMaterial({
+      color: 0xffd34d, transparent: true, opacity: 0.95, depthWrite: false }));
+    mesh.position.set(lastGround.x, gy2 + 0.8, lastGround.z);
+    mesh.scale.set(3, 1, 3);
+    mesh.renderOrder = 9;
+    v.scene.add(mesh);
+    v._pressRing = { mesh: mesh, born: performance.now() };
+  }
+  function cancelPressRing(){
+    if (!v._pressRing) return;
+    v.scene.remove(v._pressRing.mesh);
+    v._pressRing.mesh.material.dispose();
+    v._pressRing = null;
+  }
+  function cancelPress(){
+    clearTimeout(pressTimer);
+    cancelPressRing();
   }
   el.addEventListener('pointerdown', function(e){
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -1966,25 +1984,38 @@ function bindCamera(v){
     v.rig.vx = 0; v.rig.vz = 0;
     if (pointers.size === 1){
       downAt = performance.now(); downPos = [e.clientX, e.clientY]; moved = 0;
-      lastGround = groundOf(e); lastT = e.timeStamp;
-    } else moved = 99;
+      dragPlaneY = Math.max(v.grid ? heightAt(v.grid, v.rig.gx, v.rig.gz) : 4, 0.5); /* locked for the whole drag */
+      lastGround = groundOf(e, dragPlaneY); lastT = e.timeStamp;
+      /* hold still 600ms -> ground action (relocate/base menu, pick point).
+         A quick tap only ever selects cities. */
+      pressFired = false;
+      clearTimeout(pressTimer);
+      startPressRing();
+      pressTimer = setTimeout(function(){
+        if (pointers.size !== 1 || moved >= 9 || !downPos) return;
+        pressFired = true;
+        cancelPressRing();
+        handleTap(v, downPos[0], downPos[1], true);
+      }, 600);
+    } else { moved = 99; cancelPress(); }
     try { el.setPointerCapture(e.pointerId); } catch (err){}
   });
   el.addEventListener('pointermove', function(e){
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (downPos) moved = Math.max(moved, Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]));
+    if (moved >= 10) cancelPress(); /* sliding turns the hold into a pan */
     var r = v.rig;
     if (pointers.size === 2){
       var ps = Array.from(pointers.values());
       var d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]);
       var mid = { clientX: (ps[0][0] + ps[1][0]) / 2, clientY: (ps[0][1] + ps[1][1]) / 2 };
       if (pinchD > 0){
-        var before = groundOf(mid);
+        var before = groundOf(mid, dragPlaneY);
         r.gd = clamp(r.gd * pinchD / Math.max(12, d), CAM_MIN, CAM_MAX);
         r.dist = r.gd;
         if (before){
-          var after = groundOf(mid);
+          var after = groundOf(mid, dragPlaneY);
           if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; r.tx = r.gx; r.tz = r.gz; }
         }
         rigClamp(v);
@@ -1993,7 +2024,7 @@ function bindCamera(v){
       return;
     }
     if (moved < 5) return;
-    var cur = groundOf(e);
+    var cur = groundOf(e, dragPlaneY);
     if (cur && lastGround){
       var now = e.timeStamp;
       var dtm = Math.max(8, now - lastT); lastT = now;
@@ -2008,7 +2039,8 @@ function bindCamera(v){
     lastGround = cur;
   });
   function upHandler(e){
-    var wasTap = pointers.size === 1 && moved < 9 && performance.now() - downAt < 650;
+    var wasTap = pointers.size === 1 && moved < 9 && !pressFired && performance.now() - downAt < 600;
+    clearTimeout(pressTimer); cancelPressRing();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchD = 0;
     if (!pointers.size){
@@ -2016,7 +2048,7 @@ function bindCamera(v){
       if (e.timeStamp - lastT > 90){ v.rig.vx = 0; v.rig.vz = 0; }
       lastGround = null;
     }
-    if (wasTap) handleTap(v, e.clientX, e.clientY);
+    if (wasTap) handleTap(v, e.clientX, e.clientY, false);
   }
   el.addEventListener('pointerup', upHandler);
   el.addEventListener('pointercancel', upHandler);
@@ -2037,7 +2069,7 @@ function bindCamera(v){
   }, { passive: false });
   v._bindCamCleanup = function(){};
 }
-function handleTap(v, clientX, clientY){
+function handleTap(v, clientX, clientY, isLong){
   var rect = v.renderer.domElement.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   v._ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
@@ -2045,6 +2077,7 @@ function handleTap(v, clientX, clientY){
   /* Pick mode (relocate) wins over city proxies, exactly as on the old
      globe: tapping anywhere chooses that terrain point. */
   if (v.pickMode){
+    if (!isLong) return; /* pick points also need the long press */
     var ptargets = [];
     if (v.terrainMeshes) ptargets = ptargets.concat(v.terrainMeshes);
     if (v.waterMesh) ptargets.push(v.waterMesh);
@@ -2080,7 +2113,7 @@ function handleTap(v, clientX, clientY){
   if (!th.length) return;
   var pt = th[0].point;
   var g = WT.worldToGame(pt.x, pt.z);
-  if (v.pickMode){
+  if (v.pickMode && isLong){
     v.pickMode = false;
     if (v.onPickPoint){
       var ll = WT.gameToLatLon(g.x, g.y);
@@ -2088,7 +2121,7 @@ function handleTap(v, clientX, clientY){
     }
     return;
   }
-  if (v.onEmptyPoint) v.onEmptyPoint(g.x, g.y, clientX, clientY);
+  if (isLong && v.onEmptyPoint) v.onEmptyPoint(g.x, g.y, clientX, clientY); /* relocate/base menu: long press only */
 }
 
 /* ---------------- tap highlight (migrated from the globe) ---------------- */
@@ -2353,7 +2386,7 @@ function mountMap(el, pts, px, py, opts){
         var cm = new THREE.Mesh(cloudGeo, cloudMats[ci2 % 3]);
         var cwd = 650 + cloudRng() * 750;
         cm.scale.set(cwd, 1, cwd * (0.40 + cloudRng() * 0.14));
-        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 800), 650 + cloudRng() * 300, (cloudRng() - 0.5) * 2 * (HALF + 800));
+        cm.position.set((cloudRng() - 0.5) * 2 * (HALF + 800), 1250 + cloudRng() * 350 /* decks ride above the x5 peaks */, (cloudRng() - 0.5) * 2 * (HALF + 800));
         cm.rotation.y = cloudRng() * Math.PI;
         cm.userData.v = 3.5 + cloudRng() * 4.8;
         cm.renderOrder = 6;
@@ -2477,6 +2510,12 @@ function startLoop(v){
     if (v._ctxLost) return;
     try {
       rigApply(v, dt);
+      if (v._pressRing){
+        var pk2 = clamp01((performance.now() - v._pressRing.born) / 600);
+        var pr2 = 3 + pk2 * 16;
+        v._pressRing.mesh.scale.set(pr2, 1, pr2);
+        v._pressRing.mesh.material.opacity = 0.95 * (1 - pk2 * 0.55);
+      }
       var t = now / 1000;
       /* the sea lives: colour map drifts one way, swell normals another,
          rivers scroll downstream along their ribbon UVs */
@@ -2489,7 +2528,7 @@ function startLoop(v){
       /* sky dome follows the camera; the shadow frustum follows the pan target */
       if (v.sky) v.sky.position.copy(v.camera.position);
       if (v.sun && v.sun.castShadow){
-        var snap = 0.9;
+        var snap = 1.8; /* coarser shadow-follow snap: no shadow swimming shimmer */
         var stx = Math.round(v.rig.tx / snap) * snap, stz = Math.round(v.rig.tz / snap) * snap;
         var sgy = v.grid ? heightAt(v.grid, stx, stz) : 4;
         v.sun.target.position.set(stx, sgy, stz);
@@ -2640,7 +2679,7 @@ window.ExternalWorld = {
   invalidate: function(){ if (view){ view.sig = ''; view._terrainKey = ''; } },
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-4', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-5', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };

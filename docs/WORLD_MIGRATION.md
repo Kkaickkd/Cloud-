@@ -50,6 +50,18 @@ palace levels, attacks and bases are the same data, re-projected.
   plaza and larger districts — in both near and far LOD (far now switches at
   260). Attack staging (impact heights, jet orbits, tank flank) scales with
   the target's radius. The internal city is untouched.
+- Steady camera + strict separation (v3.6.92): explosion camera shake removed
+  entirely and the pan plane is locked per drag (no feedback jitter over
+  slopes; shadow-follow snap coarsened). Biome zone locks in the field:
+  desert only in the south-west belt, snow/tundra only in the north (plus
+  extreme peak caps), enforced on moisture/temperature themselves. The
+  interior elevation floor is raised so no sea can form inside the continent
+  — inland water is lakes and rivers only; lake basins deepened to match.
+  Mountain term ×5 again (summits ≈1000 units; snowline/treeline rescaled).
+  Settlement ban extended to military bases (checked before the base card is
+  consumed). Ground actions (relocate/base menu, advanced pick) now require
+  a 600ms long press with a shrinking ground ring; quick taps only select
+  cities.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

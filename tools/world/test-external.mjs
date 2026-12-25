@@ -157,6 +157,9 @@ await new Promise(r => setTimeout(r, 980));
 pump(4);
 const home = global.City3D.getGlobeState();
 ok('focusSelf أعاد الكاميرا لمدينتك', Math.abs(home.tx) < 5 && Math.abs(home.tz) < 5);
+pump(14);
+const homeStill = global.City3D.getGlobeState();
+ok('الكاميرا ثابتة تمامًا بعد الاستقرار (بلا أي اهتزاز)', Math.abs(homeStill.tx - home.tx) < 0.05 && Math.abs(homeStill.tz - home.tz) < 0.05);
 global.City3D.resetGlobeView();
 await new Promise(r => setTimeout(r, 920));
 pump(4);
@@ -171,11 +174,19 @@ function tap(x, y){
 tap(450, 300); /* centre = own capital proxy */
 ok('نقر العاصمة الذاتية يستدعي onOwn', ownTap >= 1);
 selected = null;
-tap(90, 540); /* far corner: empty land/water */
-ok(`نقر مكان فارغ يعطي إحداثيات لعبة صالحة ${emptyTap ? JSON.stringify(emptyTap) : ''}`,
+tap(90, 540); /* far corner: empty land/water — a quick tap must NOT open anything */
+ok('ضغطة قصيرة على أرض فارغة لا تفتح النقل ولا المعسكر', emptyTap === null);
+async function tapLong(x, y){
+  canvas.emit('pointerdown', { pointerId: 1, clientX: x, clientY: y, timeStamp: performance.now() });
+  await new Promise(r => setTimeout(r, 680)); /* hold still past the 600ms long-press */
+  canvas.emit('pointerup', { pointerId: 1, clientX: x, clientY: y, timeStamp: performance.now() });
+  pump(2);
+}
+await tapLong(90, 540);
+ok(`ضغطة مطوّلة على مكان فارغ تعطي إحداثيات لعبة صالحة ${emptyTap ? JSON.stringify(emptyTap) : ''}`,
   emptyTap && emptyTap.x >= 0 && emptyTap.x <= 10000 && emptyTap.y >= 0 && emptyTap.y <= 10000);
 global.City3D.setPickMode(true);
-tap(450, 310);
+await tapLong(450, 310);
 ok('وضع النقل onPickPoint بـlat/lon متسقين', picked && picked.lat >= -90 && picked.lat <= 90 && picked.lon >= -180 && picked.lon <= 180
   && Math.abs(picked.x - 5000) < 900 && Math.abs(picked.y - 5000) < 900);
 
