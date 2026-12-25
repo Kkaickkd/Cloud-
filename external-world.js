@@ -712,7 +712,7 @@ function buildTerrainAndVegetation(v, sites){
       group.add(ice);
     }
   });
-  buildBorderWall(v, grid, group);
+  /* Earth mode: no square border wall around oceans/poles (buildBorderWall kept for the revert) */
   buildDecorations(v, grid, group);
   v.scene.add(group);
   v.terrainGroup = group;
@@ -776,6 +776,7 @@ function buildBorderWall(v, grid, group){
       var g0 = heightAt(grid, lerp(x0, x1, t0), lerp(z0, z1, t0));
       var g1 = heightAt(grid, lerp(x0, x1, t1), lerp(z0, z1, t1));
       var gm = heightAt(grid, cx, cz);
+      if (gm < 20 && g0 < 20 && g1 < 20) continue; /* Earth mode: no wall standing in the sea */
       var base = Math.min(g0, g1, gm) - 1200;
       var top = Math.max(g0, g1, gm, 0) + H;
       var hh = top - base;
@@ -791,6 +792,7 @@ function buildBorderWall(v, grid, group){
   }
   function tower(x, z, big){
     var gy0 = heightAt(grid, x, z);
+    if (gy0 < 20) return; /* Earth mode: no towers in the sea */
     var top = Math.max(gy0, 0) + H * (big ? 1.55 : 1.34), base = Math.min(gy0, 0) - 1200, hh = top - base;
     if (big){
       b.cyl(x, (top + base) / 2, z, 2250, hh, '#a3aab1', true);
@@ -924,14 +926,16 @@ function buildDecorations(v, grid, group){
   WT.CLUSTERS.forEach(function(cl9){
     for (var att6 = 0; att6 < 3000; att6++){
       var relax = att6 >= 800 ? (att6 >= 2000 ? 2 : 1) : 0; /* widen until every mountain yields its flank */
-      var ang9 = rng() * Math.PI * 2;
-      var rad9 = cl9.core * (0.85 + rng() * (relax === 2 ? 1.35 : 0.85));
-      var cx9 = cl9.x + Math.cos(ang9) * rad9, cz9 = cl9.z + Math.sin(ang9) * rad9;
+      var t9 = rng();
+      var bx9 = cl9.ax + (cl9.bx - cl9.ax) * t9, bz9 = cl9.az + (cl9.bz - cl9.az) * t9;
+      var ang9 = Math.atan2(cl9.bz - cl9.az, cl9.bx - cl9.ax) + Math.PI / 2 + (rng() < 0.5 ? 0 : Math.PI);
+      var rad9 = cl9.core * (0.30 + rng() * (relax === 2 ? 1.6 : 1.15));
+      var cx9 = bx9 + Math.cos(ang9) * rad9, cz9 = bz9 + Math.sin(ang9) * rad9;
       if (Math.abs(cx9) > HALF - 9000 || Math.abs(cz9) > HALF - 9000) continue;
       var cyy = gy(cx9, cz9);
-      var yMin = relax === 2 ? 700 : relax === 1 ? 1200 : 1600;
-      var yMax = relax === 2 ? 26000 : relax === 1 ? 19000 : 15000;
-      var mMin = relax === 2 ? 0.12 : relax === 1 ? 0.16 : 0.20;
+      var yMin = relax === 2 ? 500 : relax === 1 ? 1200 : 1600;
+      var yMax = relax === 2 ? 56000 : relax === 1 ? 32000 : 22000; /* great ranges (Karakoram) stand above 26000 — caves may sit high */
+      var mMin = relax === 2 ? 0.05 : relax === 1 ? 0.16 : 0.20;
       if (cyy < yMin || cyy > yMax) continue;
       if (envAt(grid, cx9, cz9).mountain < mMin) continue;
       if (nearCity(cx9, cz9, 8000)) continue;
@@ -962,7 +966,7 @@ function buildDecorations(v, grid, group){
   }
   [[1, -1], [-1, -1], [-1, 1], [1, 1]].forEach(function(quad){
     var placedW = false;
-    for (var attW = 0; attW < 6000 && !placedW; attW++){
+    for (var attW = 0; attW < 24000 && !placedW; attW++){
       var wx2 = quad[0] * rng() * (HALF - 9000), wz2 = quad[1] * rng() * (HALF - 9000);
       var wy2 = gy(wx2, wz2);
       if (wy2 < 24 || wy2 > 4000) continue;
@@ -1103,7 +1107,7 @@ function buildDecorations(v, grid, group){
       { side: Math.floor(rng() * 4), near: 0 }
     ];
     zoneDefs.forEach(function(zd){
-      for (var attZ2 = 0; attZ2 < 6000; attZ2++){
+      for (var attZ2 = 0; attZ2 < 1200; attZ2++){
         var edgeZ = HALF - (17000 + rng() * 30000);
         var alongZ = zd.near === 0 ? (rng() * 2 - 1) * (HALF - 90000)
                                   : zd.near * (HALF - 34000 - rng() * 52000) + (rng() - 0.5) * 26000;
@@ -1112,12 +1116,9 @@ function buildDecorations(v, grid, group){
         if (clusterOk(zx9, zz9, attZ2 < 2500)){ buildClusterAt(zx9, zz9); break; }
       }
     });
-    for (var attF = 0; attF < 30000 && spots.length < 5; attF++){ /* safety net along the edges */
-      var sideF = Math.floor(rng() * 4), edgeF = HALF - (17000 + rng() * 34000);
-      var alongF = (rng() * 2 - 1) * (HALF - 30000);
-      var fx9 = sideF === 1 ? edgeF : sideF === 3 ? -edgeF : alongF;
-      var fz9 = sideF === 0 ? -edgeF : sideF === 2 ? edgeF : alongF;
-      if (clusterOk(fx9, fz9, attF < 12000)) buildClusterAt(fx9, fz9);
+    for (var attF = 0; attF < 60000 && spots.length < 5; attF++){ /* safety net: anywhere a wide sparse clearing remains (Earth mode edges are mostly ocean) */
+      var fx9 = (rng() * 2 - 1) * (HALF - 15000), fz9 = (rng() * 2 - 1) * (HALF - 15000);
+      if (clusterOk(fx9, fz9, attF < 30000)) buildClusterAt(fx9, fz9);
     }
     lumberClusters = spots.length;
   })();
@@ -1188,8 +1189,10 @@ function buildDecorations(v, grid, group){
     b.add(GEO.dode, boatX + dx * 560 - px * 120, 430, boatZ + dz * 560 - pz * 120, 380, 200, 380, '#5a6b52', [0, rng() * 3, 0]);
     b.cyl(boatX - dx * 600 + px * 150, 500, boatZ - dz * 600 + pz * 150, 130, 260, '#565d64', true);
   }
-  /* exactly FIVE fishermen — one stilt house per lake */
+  /* exactly FIVE fishermen — one stilt house on five spread-out lakes */
+  var fishPlaced = 0;
   WT.LAKES.forEach(function(L, li){
+    if (fishPlaced >= 5 || li % 4 !== 0) return; /* cap at five, spread over distant lakes */
     var placedF = false;
     for (var att2 = 0; att2 < 260 && !placedF; att2++){
       var a0 = li * 1.37 + att2 * 0.41, fx2 = null, fz2 = null;
@@ -1200,6 +1203,7 @@ function buildDecorations(v, grid, group){
       if (fx2 === null || nearCity(fx2, fz2, 6000)) continue;
       fishermanHouse(fx2, fz2, Math.atan2(L.z - fz2, L.x - fx2));
       addLandmarkLabel('صياد', fx2, 3700, fz2, 3100);
+      fishPlaced++;
       placedF = true;
     }
   });
@@ -1339,9 +1343,12 @@ function buildDecorations(v, grid, group){
   }
   (function(){ /* exactly ONE old market, at the south edge, on flat ground */
     var placedM = false;
-    for (var attM = 0; attM < 6000 && !placedM; attM++){
-      var mx8 = (rng() * 2 - 1) * (HALF - 30000);
-      var mz8 = HALF - (14000 + rng() * 26000);
+    for (var attM = 0; attM < 24000 && !placedM; attM++){
+      var sideM = Math.floor(rng() * 4);
+      var edgeM = HALF - (15000 + rng() * 30000);
+      var alongM = (rng() * 2 - 1) * (HALF - 60000);
+      var mx8 = sideM === 1 ? edgeM : sideM === 3 ? -edgeM : alongM;
+      var mz8 = sideM === 0 ? -edgeM : sideM === 2 ? edgeM : alongM;
       var my8 = gy(mx8, mz8);
       if (my8 < 40 || my8 > 9000) continue;
       if (envAt(grid, mx8, mz8).mountain > 0.10) continue; /* market on clean flat lowland */
@@ -2654,6 +2661,7 @@ function flyTo(v, gx, gz, dist, ms){
   r.fly = { x0: r.tx, z0: r.tz, d0: r.dist, x: gx, z: gz, d: dist, t0: performance.now(), dur: ms };
 }
 function rigApply(v, dt){
+  if (v._phase === 'globe'){ globeApply(v, dt); return; } /* Earth mode: outer zoom lives on the globe */
   var r = v.rig, cam = v.camera;
   if (r.fly){
     var k = clamp01((performance.now() - r.fly.t0) / r.fly.dur);
@@ -2780,13 +2788,14 @@ function bindCamera(v){
         if (pointers.size !== 1 || moved >= 9 || !downPos) return;
         pressFired = true;
         cancelPressRing();
-        handleTap(v, downPos[0], downPos[1], true);
+        if (v._phase !== 'globe') handleTap(v, downPos[0], downPos[1], true);
       }, 600);
     } else { moved = 99; cancelPress(); }
     try { el.setPointerCapture(e.pointerId); } catch (err){}
   });
   el.addEventListener('pointermove', function(e){
     if (!pointers.has(e.pointerId)) return;
+    var prevP = pointers.get(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (downPos) moved = Math.max(moved, Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]));
     if (moved >= 10) cancelPress(); /* sliding turns the hold into a pan */
@@ -2795,6 +2804,14 @@ function bindCamera(v){
       var ps = Array.from(pointers.values());
       var d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]);
       var mid = { clientX: (ps[0][0] + ps[1][0]) / 2, clientY: (ps[0][1] + ps[1][1]) / 2 };
+      if (v._phase === 'globe'){ /* pinch on the globe: zoom the planet, dive in at the floor */
+        if (pinchD > 0 && v.grig){
+          v.grig.gd = clamp(v.grig.gd * pinchD / Math.max(12, d), GLOBE_R * 0.6, GLOBE_R * 4.2);
+          if (v.grig.gd <= GLOBE_R * 0.62 && d < pinchD) exitGlobeTo(v, v.grig.lon, v.grig.lat);
+        }
+        pinchD = d;
+        return;
+      }
       if (pinchD > 0){
         var before = groundOf(mid, dragPlaneY);
         r.gd = clamp(r.gd * pinchD / Math.max(12, d), CAM_MIN, CAM_MAX);
@@ -2804,11 +2821,25 @@ function bindCamera(v){
           if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; r.tx = r.gx; r.tz = r.gz; }
         }
         rigClamp(v);
+        if (r.gd >= CAM_MAX - 1 && d < pinchD){ /* pinching out past the flat limit -> Earth globe */
+          v._zoomOutAcc = (v._zoomOutAcc || 0) + (pinchD - d);
+          if (v._zoomOutAcc > 70){ v._zoomOutAcc = 0; enterGlobe(v); }
+        } else if (d > pinchD) v._zoomOutAcc = 0;
       }
       pinchD = d;
       return;
     }
     if (moved < 5) return;
+    if (v._phase === 'globe'){ /* drag spins the planet under the finger */
+      if (prevP && v.grig){
+        var gk = (v.grig.dist / GLOBE_R) * 0.085;
+        v.grig.lon -= (e.clientX - prevP[0]) * gk;
+        v.grig.lat = clamp(v.grig.lat + (e.clientY - prevP[1]) * gk, -82, 82);
+        if (v.grig.lon > 180) v.grig.lon -= 360;
+        if (v.grig.lon < -180) v.grig.lon += 360;
+      }
+      return;
+    }
     var cur = groundOf(e, dragPlaneY);
     if (cur && lastGround){
       var now = e.timeStamp;
@@ -2834,13 +2865,20 @@ function bindCamera(v){
       if (e.timeStamp - lastT > 90){ v.rig.vx = 0; v.rig.vz = 0; }
       lastGround = null;
     }
-    if (wasTap) handleTap(v, e.clientX, e.clientY, false);
+    if (wasTap){ if (v._phase === 'globe') globeTap(v, e.clientX, e.clientY); else handleTap(v, e.clientX, e.clientY, false); }
   }
   el.addEventListener('pointerup', upHandler);
   el.addEventListener('pointercancel', upHandler);
   el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   el.addEventListener('wheel', function(e){
     e.preventDefault();
+    if (v._phase === 'globe'){ /* wheel on the globe: zoom the planet, dive in at the floor */
+      if (v.grig){
+        if (e.deltaY < 0 && v.grig.gd <= GLOBE_R * 0.62){ exitGlobeTo(v, v.grig.lon, v.grig.lat); return; }
+        v.grig.gd = clamp(v.grig.gd * Math.exp(clamp(e.deltaY, -240, 240) * 0.0011), GLOBE_R * 0.6, GLOBE_R * 4.2);
+      }
+      return;
+    }
     var r = v.rig;
     r.touched = true; r.fly = null;
     r._dySnap = true; r._dyTarget = null; /* wheel zoom re-grounds (smoothed in rigApply) */
@@ -2853,6 +2891,10 @@ function bindCamera(v){
       r.gz = before.z + (r.gz - before.z) * k;
       rigClamp(v);
     }
+    if (e.deltaY > 0 && r.gd >= CAM_MAX - 1){ /* wheeling out past the flat limit -> Earth globe */
+      v._zoomOutAcc = (v._zoomOutAcc || 0) + e.deltaY;
+      if (v._zoomOutAcc > 280){ v._zoomOutAcc = 0; enterGlobe(v); }
+    } else if (e.deltaY < 0) v._zoomOutAcc = 0;
   }, { passive: false });
   v._bindCamCleanup = function(){};
 }
@@ -3119,6 +3161,178 @@ function stopView(v){
   try { v.renderer.dispose(); } catch (e){}
   if (v.holder && v.holder.parentNode) v.holder.parentNode.removeChild(v.holder);
 }
+/* ==== EXPERIMENTAL GLOBE MODE (v3.6.103, user-requested trial) ====
+   Zooming out past the flat world's limit dives smoothly OUT to a real
+   Earth globe (same baked coastline data, textured sphere + city dots);
+   zooming back in dives onto the region you were looking at. Both views
+   are built ONCE at mount and simply toggled — zooming never loads. */
+var GLOBE_R = 300000;
+function sphereDir(lon, lat){ /* unit direction of the sphere point showing (lon,lat) — matches THREE.SphereGeometry knots */
+  var phi = (lon + 180) / 360 * Math.PI * 2, th = (90 - lat) / 180 * Math.PI;
+  return { x: -Math.cos(phi) * Math.sin(th), y: Math.cos(th), z: Math.sin(phi) * Math.sin(th) };
+}
+function lonLatOfDir(d){
+  var lat = 90 - Math.acos(clamp(d.y, -1, 1)) * 180 / Math.PI;
+  var lon = Math.atan2(d.z, -d.x) * 180 / Math.PI - 180;
+  while (lon < -180) lon += 360; while (lon > 180) lon -= 360;
+  return { lon: lon, lat: lat };
+}
+function lonLatOfWorld(x, z){ return { lon: x / HALF * 180, lat: -z / HALF * 90 }; }
+function worldOfLonLat(lon, lat){ return { x: lon / 180 * HALF, z: -lat / 90 * HALF }; }
+function buildGlobeTexture(){
+  try { return buildGlobeTextureReal(); } catch (e) { return null; } /* stub canvases in tests: plain sphere still works */
+}
+function buildGlobeTextureReal(){
+  var W2 = 640, H2 = 320;
+  var cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
+  var g = cv.getContext('2d');
+  var img = g.createImageData(W2, H2);
+  var codes = WT.earthCodes();
+  for (var row = 0; row < H2; row++){
+    var lat = 90 - (row + 0.5) * 180 / H2, la = Math.abs(lat);
+    for (var col = 0; col < W2; col++){
+      var lon = -180 + (col + 0.5) * 360 / W2;
+      var c = codes[row * W2 + col];
+      var e = c === 0 ? -350 : (c - 1) / 254 * 7500;
+      var r, gg, b;
+      if (c === 0){
+        var t = clamp01((-e) / 900);
+        r = 96 - t * 62; gg = 168 - t * 82; b = 214 - t * 86;
+      } else if (lat < -63 || (lon > -58 && lon < -12 && lat > 59) || la > 72) { r = 238; gg = 246; b = 250; }
+      else if (e > 4300 || (e > 3400 && la > 45)) { r = 232; gg = 238; b = 244; }
+      else if (e > 2600) { r = 138; gg = 124; b = 110; }
+      else if (la > 16 && la < 34 && e < 1700 && !(lon > 55 && lon < 145 && lat > 4 && lat < 32)) { r = 220; gg = 189; b = 130; }
+      else if (la < 20) { r = 62; gg = 138; b = 76; }
+      else if (e < 900) { r = 116; gg = 169; b = 96; }
+      else { r = 139; gg = 154; b = 99; }
+      var o = (row * W2 + col) * 4;
+      img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  var big = document.createElement('canvas'); big.width = 1024; big.height = 512;
+  var bg = big.getContext('2d'); bg.imageSmoothingEnabled = true;
+  bg.drawImage(cv, 0, 0, 1024, 512);
+  var tex = new THREE.CanvasTexture(big);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+function buildGlobe(v, sites){
+  if (!v.globeGroup){
+    v.globeGroup = new THREE.Group();
+    var gtex = buildGlobeTexture();
+    var sphere = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R, 72, 48), gtex ? new THREE.MeshLambertMaterial({ map: gtex }) : new THREE.MeshLambertMaterial({ color: 0x3d7ac2 }));
+    sphere.name = 'earthGlobe';
+    v.globeGroup.add(sphere);
+    v.globeGroup.visible = false;
+    v.scene.add(v.globeGroup);
+    v._savedFog = v.scene.fog;
+  }
+  if (v._globeDots){ v.globeGroup.remove(v._globeDots); v._globeDots.geometry.dispose(); }
+  var pos = [], cols = [];
+  (sites || []).forEach(function(st){
+    var ll = lonLatOfWorld(st.gx, st.gz), d = sphereDir(ll.lon, ll.lat);
+    var cc = new THREE.Color((st.c && st.c.me) ? '#ffd34d' : (st.c && st.c.color) || '#ffffff');
+    pos.push(d.x * GLOBE_R * 1.004, d.y * GLOBE_R * 1.004, d.z * GLOBE_R * 1.004);
+    cols.push(cc.r, cc.g, cc.b);
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  v._globeDots = new THREE.Points(geo, new THREE.PointsMaterial({ size: 13000, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.95 }));
+  v.globeGroup.add(v._globeDots);
+}
+function setPhase(v, phase){
+  v._phase = phase;
+  var flat = phase !== 'globe';
+  [v.terrainGroup, v.capitalGroup, v.clouds].forEach(function(o){ if (o) o.visible = flat; });
+  if (v.globeGroup) v.globeGroup.visible = !flat;
+  if (v.scene){
+    if (!flat) v.scene.fog = null;
+    else if (v._savedFog) v.scene.fog = v._savedFog;
+  }
+}
+function swapWithFade(v, phase){
+  if (!v._diveFade){ setPhase(v, phase); return; }
+  var f = v._diveFade;
+  f.style.opacity = '0.5';
+  setTimeout(function(){ setPhase(v, phase); f.style.opacity = '0'; }, 170);
+}
+function enterGlobe(v){
+  if (!v || v._phase === 'globe' || !v.globeGroup) return;
+  var ll = lonLatOfWorld(v.rig.tx, v.rig.tz);
+  v.grig = { lon: ll.lon, lat: clamp(ll.lat, -80, 80), dist: GLOBE_R * 1.07, gd: GLOBE_R * 1.85 };
+  v._gDive = true; /* slow pull-back reveal of the whole planet */
+  v._zoomOutAcc = 0;
+  swapWithFade(v, 'globe');
+}
+function exitGlobeTo(v, lon, lat, dist){
+  if (!v || v._phase !== 'globe') return;
+  var w = worldOfLonLat(lon, lat), r = v.rig;
+  r.fly = null; r.vx = 0; r.vz = 0;
+  r.gx = r.tx = clamp(w.x, -HALF + 750, HALF - 750);
+  r.gz = r.tz = clamp(w.z, -HALF + 750, HALF - 750);
+  var td = clamp(dist || CAM_MAX * 0.92, CAM_MIN, CAM_MAX);
+  r.gd = td; r.dist = Math.min(CAM_MAX, td * 1.6); /* the dive eases home */
+  r._dySnap = true; r._dyTarget = null;
+  v.grig = null; v._gDive = false; v._zoomOutAcc = 0;
+  swapWithFade(v, 'flat');
+}
+function ensureFlat(v){ /* API focus calls always land on the flat world instantly */
+  if (!v || v._phase !== 'globe') return;
+  var lon = v.grig ? v.grig.lon : 0, lat = v.grig ? v.grig.lat : 20;
+  var w = worldOfLonLat(lon, lat), r = v.rig;
+  r.fly = null; r.vx = 0; r.vz = 0;
+  r.gx = r.tx = clamp(w.x, -HALF + 750, HALF - 750);
+  r.gz = r.tz = clamp(w.z, -HALF + 750, HALF - 750);
+  r.gd = r.dist = CAM_MAX * 0.92;
+  v.grig = null; v._gDive = false;
+  setPhase(v, 'flat');
+}
+function globeApply(v, dt){
+  var gr = v.grig;
+  if (!gr) gr = v.grig = { lon: 0, lat: 20, dist: GLOBE_R * 1.8, gd: GLOBE_R * 1.8 };
+  var rate = v._gDive ? 1.7 : 8;
+  gr.dist += (gr.gd - gr.dist) * (1 - Math.exp(-Math.max(dt || 0, 0.001) * rate));
+  if (Math.abs(gr.gd - gr.dist) < 1){ gr.dist = gr.gd; v._gDive = false; }
+  var d = sphereDir(gr.lon, gr.lat);
+  v.camera.position.set(d.x * gr.dist, d.y * gr.dist, d.z * gr.dist);
+  v.camera.lookAt(d.x * GLOBE_R, d.y * GLOBE_R, d.z * GLOBE_R);
+  v.camera.near = Math.max(60, gr.dist * 0.008);
+  v.camera.far = gr.dist + GLOBE_R * 2.8;
+  v.camera.updateProjectionMatrix();
+  v._camEl = 0.8;
+}
+function globeTap(v, clientX, clientY){
+  var rect = v.renderer.domElement.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  v._ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+  v._ray.setFromCamera(v._ndc, v.camera);
+  var o = v.camera.position, d = v._ray.ray.direction;
+  var bq = o.dot(d), cq = o.lengthSq() - GLOBE_R * GLOBE_R;
+  var disc = bq * bq - cq;
+  if (disc < 0) return;
+  var t = -bq - Math.sqrt(disc);
+  if (t < 0) return;
+  var p = d.clone().multiplyScalar(t).add(o).normalize();
+  var ll = lonLatOfDir(p);
+  var best = null, bestD = 1e9, sites = v.sites || [];
+  for (var i = 0; i < sites.length; i++){
+    var sl = lonLatOfWorld(sites[i].gx, sites[i].gz);
+    var dd = Math.hypot(sl.lon - ll.lon, (sl.lat - ll.lat) * 1.6);
+    if (dd < bestD){ bestD = dd; best = sites[i]; }
+  }
+  if (!best || bestD > 9) return;
+  var sl2 = lonLatOfWorld(best.gx, best.gz);
+  exitGlobeTo(v, sl2.lon, sl2.lat, 24000);
+  var bid = best.id, bisMe = !!(best.c && best.c.me);
+  setTimeout(function(){
+    if (bisMe){ if (v.onOwn) v.onOwn(); }
+    else if (v.onSelect) v.onSelect(bid, clientX, clientY);
+  }, 220);
+}
+
 function mountMap(el, pts, px, py, opts){
   opts = opts || {};
   if (!pts || !pts.length) return false;
@@ -3128,6 +3342,9 @@ function mountMap(el, pts, px, py, opts){
       var holder = document.createElement('div');
       holder.style.cssText = 'position:absolute;inset:0;z-index:0;background:#0a2242';
       el.prepend(holder);
+      var diveFade = document.createElement('div');
+      diveFade.style.cssText = 'position:absolute;inset:0;z-index:6;background:#0a1526;opacity:0;pointer-events:none;transition:opacity .45s ease';
+      holder.appendChild(diveFade);
       var renderer = createRenderer(holder);
       var scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87bfe8);
@@ -3196,7 +3413,7 @@ function mountMap(el, pts, px, py, opts){
         clouds: clouds, cloudMats: cloudMats, hemi: hemi, sky: sky, sun: sun, nightPool: nightPool, effects: [], cityFireUntil: {}, sig: '', _terrainKey: '',
         cityPos: {}, cityProxies: [], terrainMeshes: [], _pulseRings: [],
         onSelect: null, onOwn: null, onPickPoint: null, onEmptyPoint: null,
-        pickMode: false, tapHighlight: null,
+        pickMode: false, tapHighlight: null, _phase: 'flat', grig: null, globeGroup: null, _globeDots: null, _diveFade: diveFade, _zoomOutAcc: 0, _gDive: false,
         rig: newRig(), _ndc: new THREE.Vector2(), _ray: new THREE.Raycaster(),
         _stats: { trees: 0, rocks: 0, bushes: 0, chunks: 0, cities: 0 },
         _sizedOnce: false, _attackTickers: [],
@@ -3253,6 +3470,7 @@ function mountMap(el, pts, px, py, opts){
     if (terrainKey !== view._terrainKey){
       view._terrainKey = terrainKey;
       buildTerrainAndVegetation(view, sites);
+      buildGlobe(view, sites);
       view.sig = '';
     }
     var sig = JSON.stringify([opts.selectedId, sites.map(function(s){
@@ -3455,17 +3673,22 @@ window.ExternalWorld = {
   },
   getTapHighlight: function(){ return view && view.tapHighlight ? { x: view.tapHighlight.x, y: view.tapHighlight.y } : null; },
   resetGlobeView: function(){
-    if (!view || !view._home) return false;
+    if (!view) return false;
+    ensureFlat(view);
+    if (!view._home) return false;
     flyTo(view, view._home.x, view._home.z, view._home.dist, 800);
     return true;
   },
   focusSelf: function(){
-    if (!view || !view.cityPos || !view.cityPos.me) return false;
+    if (!view) return false;
+    ensureFlat(view);
+    if (!view.cityPos || !view.cityPos.me) return false;
     flyTo(view, view.cityPos.me.x, view.cityPos.me.z, 23400, 900);
     return true;
   },
   focusPoint: function(x, y){
     if (!view) return false;
+    ensureFlat(view);
     var w = WT.gameToWorld(clamp(x, 0, 10000), clamp(y, 0, 10000));
     var d = clamp(view.rig.dist * 0.6, 16200, 67500); /* focus distance band x15 */
     flyTo(view, w.x, w.z, d, 880);
@@ -3504,7 +3727,7 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-14', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-15', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
       lumberClusters: view._stats.lumberClusters || 0,
       caves: view._caveCount || 0, mines: view._mineCount || 0,

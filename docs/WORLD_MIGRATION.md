@@ -213,6 +213,29 @@ palace levels, attacks and bases are the same data, re-projected.
   5 umbrella-pine lumberjack clusters, 5 stonecutter stones, 5 fishermen,
   the one old market, each carrying its name label
   (stats.landmarks === caves + 20 = 30).
+- EXPERIMENTAL Earth globe mode (v3.6.103, user-requested trial — revert
+  this single commit to return to v3.6.102 exactly): the procedural
+  continent is replaced by the REAL planet in one continuous world.
+  Coastlines rasterised offline from Natural Earth polygons (world-atlas
+  110m) onto a 640x320 lon/lat grid (273KB base64 embedded in
+  world-terrain.js; elevation = distance-to-sea rise + 34 real ranges +
+  detail). One world spans lon -180..180 / lat 90..-90 at the same 432000
+  units and the same 0..10000 game coords, so it is fully walkable:
+  Indonesia -> Japan -> Russia -> Saudi on foot. Climate by real latitude:
+  Russia/Siberia snow, Sahara/Arabia/Australia deserts, monsoon south Asia,
+  equatorial rainforest belts, high ranges rocky/snowy. 24 real great
+  lakes (Great Lakes, Baikal, Victoria...). The 34 real ranges carry one
+  great cave each with its dirt road (stats.caves === 34); professions stay
+  exactly five (fishermen capped on five spread lakes). The square border
+  wall is not built over oceans/poles. OUTERMOST ZOOM = THE GLOBE: wheeling
+  or pinching out past the flat limit dives smoothly out to a textured
+  Earth sphere (same baked data, pre-rendered 1024x512 canvas texture +
+  city dots in each city's colour, gold for yours) built once at mount
+  alongside the flat world — both preloaded, toggling never loads. Drag
+  spins the planet; zooming in past the floor (or tapping a city's dot)
+  dives back onto that region and selects it. Terrain test now samples
+  real places (Riyadh desert, Yakutsk snow, Java forest, Himalaya peaks).
+
 
 
 
