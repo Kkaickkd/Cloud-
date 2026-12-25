@@ -180,6 +180,18 @@ palace levels, attacks and bases are the same data, re-projected.
   bright moon, trees at a third with ring/grove/palm/frost layout, mines,
   caves, lumberjack/woodcutter/stonecutter sheds (no people), desert oasis
   palms, no phantom pulse, own-always/selected-only name+power labels.
+- Lumberjack clusters of a NEW tree + camera restored (v3.6.100, user): the
+  map's existing trees are untouched. The old scattered lodge groves are
+  gone; instead exactly FIVE tight clusters of umbrella pines (new flat-top
+  tree, canopies touching) stand at the map corners/edges in wide sparse
+  clearings, each with exactly ONE log-lodge beside it — no lumberjack by
+  scattered trees any more (stats.lumberClusters === 5). The camera is
+  restored to exactly the pre-3.6.97 model (v3.6.96): velocity-tracked drag,
+  speed-capped decaying glide on release, goal-chasing settle, wheel/pinch
+  re-grounding — the user will refine it himself. Only world-distance
+  literals carry the x15 continent scale so the old rig fits the 432000
+  world. External checks now 42 (glide asserts replace the instant-stop ones).
+
 
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by

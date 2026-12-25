@@ -127,6 +127,7 @@ ok('تضاريس مقسمة ٦٤ قطعة', stats && stats.chunks === 64);
 ok('أشجار منظمة بثلث العدد القديم تقريبًا (هدف الجودة العالية 4300)', stats && stats.trees > 2500 && stats.trees <= 4300);
 ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
 ok('لا أحجار متناثرة في الخريطة (الحجر عند الحجّارين فقط) وشجيرات مثبّتة', stats && stats.rocks === 0 && stats.bushes > 100);
+ok('مجموعات الحطّابين: 5 مجموعات شجر مظلي متلاصق عند الأطراف، كوخ واحد لكل مجموعة', stats && stats.lumberClusters === 5);
 
 /* view internals: terrain seams/capitals/proxies real */
 const view = global.ExternalWorld._viewForTest();
@@ -211,10 +212,10 @@ await tapLong(450, 310);
 ok('وضع النقل onPickPoint بـlat/lon متسقين', picked && picked.lat >= -90 && picked.lat <= 90 && picked.lon >= -180 && picked.lon <= 180
   && Math.abs(picked.x - 5000) < 900 && Math.abs(picked.y - 5000) < 900);
 
-/* camera smoothness field test (user: test the camera movement yourself):
-   simulated drag across the continent, frame by frame — the aim height must
-   stay EXACTLY frozen, every frame's step bounded (no jumps/teleports), and
-   after release the camera must come to a complete permanent stop */
+/* camera field test for the RESTORED pre-3.6.97 glide model (user: back to
+   the camera before the last two edits; he will refine it himself):
+   simulated drag — aim height frozen, steps bounded, velocity tracked, and
+   on release a speed-capped glide decays smoothly to a complete stop */
 global.City3D.resetGlobeView();
 await new Promise(r => setTimeout(r, 920));
 pump(160); /* flight + re-ground fully settled */
@@ -235,11 +236,11 @@ ok(`سحب الكاميرا: كل خطوة إطار محدودة بلا قفزا
 const upTx = view.rig.tx, upTz = view.rig.tz;
 canvas.emit('pointerup', { pointerId: 1, clientX: 150, clientY: 480, timeStamp: performance.now() });
 pump(3);
-ok('لحظة الإفلات: الكاميرا تقف فورًا في مكانها — بلا انزلاق ولا جرف من حالها', view.rig.tx === upTx && view.rig.tz === upTz);
+ok('لحظة الإفلات: سرعة الانزلاق محفوظة (انزلاق ناعم محدود السرعة ثم يخمد)', Math.hypot(view.rig.vx || 0, view.rig.vz || 0) > 100);
 pump(400); /* ≈6.4s of frames: still perfectly still */
 const restA = { x: view.camera.position.x, y: view.camera.position.y, z: view.camera.position.z, tx: view.rig.tx, tz: view.rig.tz };
 pump(120);
-ok('بعد الإفلات بثوانٍ: الكاميرا ساكنة تمامًا ولا تنجرف ولا ترج أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
+ok('بعد خمود الانزلاق: الكاميرا تستقر تمامًا في مكانها ولا تنجرف بعدها أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
 
 /* highlight migration */
 global.City3D.highlightPoint(5350, 4650);

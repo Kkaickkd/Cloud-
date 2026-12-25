@@ -978,48 +978,92 @@ function buildDecorations(v, grid, group){
       b.cyl(x + so3[0], gy(x + so3[0], z + so3[1]) + 160, z + so3[1], 160, 320, '#b08c5a', true);
     }
   }
-  /* the lodge's own tree grove (user: a cluster of trees so it reads as a woodcutter's) */
-  function plantGrove(x, z, count){
-    var greens = ['#2a5a28', '#356b2f', '#40702f', '#2f6430'];
-    for (var ti = 0; ti < count; ti++){
-      var a = rng() * Math.PI * 2, rad = 2700 + rng() * 5400;
-      var px4 = x + Math.cos(a) * rad, pz4 = z + Math.sin(a) * rad;
-      if (Math.abs(px4) > HALF - 450 || Math.abs(pz4) > HALF - 450) continue;
-      var ty4 = gy(px4, pz4);
-      if (ty4 < 20 || ty4 > 41600) continue;
-      var pineT = rng() < 0.62;
-      b.cyl(px4, ty4 + 850, pz4, 150, 1700, '#5d4c36', true);
-      var gc = greens[Math.floor(rng() * greens.length)];
-      if (pineT){
-        b.cone(px4, ty4 + 2500, pz4, 1150, 2300, gc, rng() * 3);
-        b.cone(px4, ty4 + 3900, pz4, 800, 1700, gc, rng() * 3);
-      } else {
-        b.add(GEO.dode, px4, ty4 + 2700, pz4, 2200, 1750, 2200, gc, [rng() * 0.4, rng() * 3, 0]);
-        b.add(GEO.dode, px4 + 700, ty4 + 3400, pz4 - 500, 1400, 1100, 1400, gc, [0, rng() * 3, rng() * 0.3]);
+  /* ===== lumberjack clusters (user, v3.6.100): the map's EXISTING trees
+     stay exactly as they are. Additionally five tight clusters of a NEW
+     tree — tall umbrella pines with flat spreading canopies, a silhouette
+     unlike any map tree — stand at the map's corners/edges in wide sparse
+     clearings, canopies touching, with exactly ONE log-lodge beside each.
+     No lumberjack stands by scattered single trees any more. ===== */
+  function umbrellaPine(x, z, sU, tint){
+    var y0 = gy(x, z);
+    b.cyl(x, y0 + 1600 * sU, z, 165 * sU, 3200 * sU, '#6d5a43', true); /* tall bare trunk */
+    b.cyl(x, y0 + 3150 * sU, z, 115 * sU, 520 * sU, '#5d4c36', true);
+    var colsU = ['#1e5648', '#276551', '#1c4d42', '#2a6b52'];
+    b.add(GEO.dode, x, y0 + 3550 * sU, z, 3650 * sU, 780 * sU, 3650 * sU, colsU[tint % 4], [0, tint * 1.31, 0]); /* flat umbrella canopy */
+    b.add(GEO.dode, x + 520 * sU, y0 + 3980 * sU, z - 360 * sU, 2250 * sU, 640 * sU, 2250 * sU, colsU[(tint + 1) % 4], [0.14, tint * 2.07, 0.1]);
+  }
+  function plantCluster(cx, cz){
+    var spacing = 2150;
+    for (var row = -2; row <= 2; row++){
+      for (var colI = -2; colI <= 2; colI++){
+        var px5 = cx + colI * spacing + (row % 2 ? spacing / 2 : 0) + (rng() - 0.5) * 420;
+        var pz5 = cz + row * spacing * 0.87 + (rng() - 0.5) * 420;
+        if (Math.abs(px5) > HALF - 1500 || Math.abs(pz5) > HALF - 1500) continue;
+        var py5 = gy(px5, pz5);
+        if (py5 < 24 || py5 > 16000) continue;
+        umbrellaPine(px5, pz5, 0.92 + rng() * 0.22, Math.floor(rng() * 997));
       }
     }
   }
-  /* exactly FIVE lumberjack lodges, at the map edges, each with its grove */
-  (function(){
-    var spots = [], placedL = 0, guardL = 0;
-    while (placedL < 5 && guardL++ < 20000){
-      var sideL = Math.floor(rng() * 4), alongL = (rng() * 2 - 1) * (HALF - 9000), insetL = 15000 + rng() * 45000;
-      var lx2 = sideL === 1 ? HALF - insetL : sideL === 3 ? -(HALF - insetL) : alongL;
-      var lz2 = sideL === 0 ? -(HALF - insetL) : sideL === 2 ? HALF - insetL : alongL;
-      var lenv2 = envAt(grid, lx2, lz2);
-      if (lenv2.y < 26 || lenv2.y > 41600) continue;
-      var lb = WT.classifyBiome(lenv2);
-      if (lb !== 'forest' && lb !== 'grassland' && lb !== 'savanna') continue;
-      if (nearCity(lx2, lz2, 6000) || slopeAt(grid, lx2, lz2) > 3.2) continue;
-      var tooCloseL = false;
-      for (var si5 = 0; si5 < spots.length; si5++)
-        if (Math.hypot(spots[si5][0] - lx2, spots[si5][1] - lz2) < 60000) tooCloseL = true;
-      if (tooCloseL) continue;
-      logLodge(lx2, lz2, rng() * Math.PI * 2);
-      plantGrove(lx2, lz2, 18);
-      spots.push([lx2, lz2]); placedL++;
+  var lumberClusters = 0;
+  (function(){ /* exactly FIVE clusters: four near the corners + one edge midpoint */
+    var spots = [];
+    function clusterOk(cx, cz, sparseOnly){
+      var cy = gy(cx, cz);
+      if (cy < 30 || cy > 9000) return false;
+      var bc = WT.classifyBiome(envAt(grid, cx, cz));
+      if (bc !== 'grassland' && bc !== 'savanna' && bc !== 'forest') return false;
+      if (sparseOnly && bc === 'forest') return false; /* wide sparse clearings first */
+      if (nearCity(cx, cz, 11000) || slopeAt(grid, cx, cz) > 1.6) return false;
+      for (var si6 = 0; si6 < spots.length; si6++)
+        if (Math.hypot(spots[si6][0] - cx, spots[si6][1] - cz) < 75000) return false;
+      for (var cn9 = 0; cn9 < 4; cn9++){ /* whole cluster footprint on dry gentle land */
+        var ca9 = cn9 * Math.PI / 2 + 0.78;
+        var yy9 = gy(cx + Math.cos(ca9) * 5600, cz + Math.sin(ca9) * 5600);
+        if (yy9 < 24 || yy9 > 16000 || Math.abs(yy9 - cy) > 1400) return false;
+      }
+      return true;
     }
+    function buildClusterAt(cx, cz){
+      plantCluster(cx, cz);
+      var aL = Math.atan2(-cz, -cx); /* toward the map centre */
+      var doneL = false;
+      [6800, 5600, 8000].forEach(function(offL){
+        if (doneL) return;
+        var lx3 = cx + Math.cos(aL) * offL, lz3 = cz + Math.sin(aL) * offL;
+        if (Math.abs(lx3) > HALF - 3200 || Math.abs(lz3) > HALF - 3200) return;
+        var ly3 = gy(lx3, lz3);
+        if (ly3 < 24 || ly3 > 16000) return;
+        logLodge(lx3, lz3, aL + Math.PI / 2 + (rng() - 0.5) * 0.5); /* the ONE lumberjack */
+        doneL = true;
+      });
+      spots.push([cx, cz]);
+    }
+    var zoneDefs = [
+      { side: 0, near: -1 }, { side: 0, near: 1 },
+      { side: 2, near: -1 }, { side: 2, near: 1 },
+      { side: Math.floor(rng() * 4), near: 0 }
+    ];
+    zoneDefs.forEach(function(zd){
+      for (var attZ2 = 0; attZ2 < 6000; attZ2++){
+        var edgeZ = HALF - (17000 + rng() * 30000);
+        var alongZ = zd.near === 0 ? (rng() * 2 - 1) * (HALF - 90000)
+                                  : zd.near * (HALF - 34000 - rng() * 52000) + (rng() - 0.5) * 26000;
+        var zx9 = zd.side === 1 ? edgeZ : zd.side === 3 ? -edgeZ : alongZ;
+        var zz9 = zd.side === 0 ? -edgeZ : zd.side === 2 ? edgeZ : alongZ;
+        if (clusterOk(zx9, zz9, attZ2 < 2500)){ buildClusterAt(zx9, zz9); break; }
+      }
+    });
+    for (var attF = 0; attF < 30000 && spots.length < 5; attF++){ /* safety net along the edges */
+      var sideF = Math.floor(rng() * 4), edgeF = HALF - (17000 + rng() * 34000);
+      var alongF = (rng() * 2 - 1) * (HALF - 30000);
+      var fx9 = sideF === 1 ? edgeF : sideF === 3 ? -edgeF : alongF;
+      var fz9 = sideF === 0 ? -edgeF : sideF === 2 ? edgeF : alongF;
+      if (clusterOk(fx9, fz9, attF < 12000)) buildClusterAt(fx9, fz9);
+    }
+    lumberClusters = spots.length;
   })();
+  v._lumberClusters = lumberClusters; if (v._stats) v._stats.lumberClusters = lumberClusters; /* _stats is rebuilt later in buildTerrainAndVegetation, hence the view field */
 
   /* FISHERMAN's stilt house: half over the water, deck on piles, dock with
      fishing rods reaching out, and his boat floating beyond the dock end. */
@@ -1443,7 +1487,7 @@ function buildVegetation(v, sites){
   if (bushMesh) group.add(bushMesh);
   v.scene.add(group);
   v.vegGroup = group;
-  v._stats = { trees: treeCount(), palms: palm.length, frost: frost.length,
+  v._stats = { trees: treeCount(), palms: palm.length, frost: frost.length, lumberClusters: v._lumberClusters || 0,
     rocks: rocks.length, bushes: bushes.length, chunks: CHUNKS * CHUNKS, cities: 0 };
 }
 
@@ -2522,11 +2566,17 @@ function applyDayNight(v, nowMs){
   v._nightFrac = night; /* drives the real ground-glow point lights below */
   return dn;
 }
+/* CAMERA RESTORED (user, v3.6.100) to exactly the pre-3.6.97 model (v3.6.96):
+   velocity-tracked drag with a speed-capped decaying glide on release,
+   goal-chasing settle easing, wheel/pinch re-grounding datum. The user will
+   refine it himself. ONLY world-distance literals carry this release's x15
+   continent scale (90->1350, 13800->207000, home 2400->36000, glide floor
+   720->10800, margins x15) so the old rig still fits the 432000 world. */
 var CAM_MIN = 1350, CAM_MAX = 207000; /* strategy zoom range on the 432000-wide continent */
-function newRig(v){ /* v3.6.98 camera restructure: tx/tz ALWAYS equal gx/gz outside flights */
+function newRig(v){
   return {
-    tx: 0, tz: 0, gx: 0, gz: 0, dist: 36000, gd: 36000, dy: 40,
-    fly: null, dragging: false, _dySnap: false, _dyTarget: null, _gyS: null,
+    tx: 0, tz: 0, gx: 0, gz: 0, dist: 36000, gd: 36000, dy: 30,
+    vx: 0, vz: 0, fly: null, dragging: false,
     homeDist: 36000, touched: false,
   };
 }
@@ -2543,65 +2593,75 @@ function flyTo(v, gx, gz, dist, ms){
   r.touched = true;
   if (reduced || !ms || ms <= 0){
     r.gx = r.tx = gx; r.gz = r.tz = gz; r.gd = r.dist = dist; r.fly = null;
-    r._dySnap = true; r._dyTarget = v.grid ? heightAt(v.grid, gx, gz) : null; /* instant flight re-grounds at its destination */
+    r._dySnap = true; r._dyTarget = null; /* a flight re-grounds the datum at its destination */
     return;
   }
   r.fly = { x0: r.tx, z0: r.tz, d0: r.dist, x: gx, z: gz, d: dist, t0: performance.now(), dur: ms };
 }
 function rigApply(v, dt){
   var r = v.rig, cam = v.camera;
-  dt = Math.min(Math.max(dt || 0, 0), 0.1);
-  /* COMPLETE camera restructure (user: still trembling -> rebuild):
-     - NO inertia/glide anywhere: the camera is exactly where the finger
-       leaves it, forever, until the next input. Phantom drift is impossible
-       by construction (tx==gx is an invariant outside flights).
-     - NO goal-chasing smoothing layers (they fought the drag 1:1 tracking).
-     - All easing (zoom distance, datum re-ground, flight height) advances in
-       fixed <=1/120s substeps, so motion is identical smoothness at 60, 120
-       or 144 Hz displays — "smooth like 120fps" at any refresh rate.
-     - The aim height (dy) changes ONLY on explicit zoom/flight events with a
-       frozen target; any pan cancels it; pure panning never moves it. */
-  var steps = Math.max(1, Math.min(12, Math.ceil(dt * 120)));
-  var h = dt / steps;
-  for (var si = 0; si < steps; si++){
-    if (r.fly){
-      var k = clamp01((performance.now() - r.fly.t0) / r.fly.dur);
-      var e = k * k * k * (k * (k * 6 - 15) + 10); /* smootherstep */
-      r.tx = lerp(r.fly.x0, r.fly.x, e);
-      r.tz = lerp(r.fly.z0, r.fly.z, e);
-      r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
-      r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
-      if (k >= 1){
-        r.dist = r.fly.d; r.gd = r.dist;
-        r._dyTarget = v.grid ? heightAt(v.grid, r.fly.x, r.fly.z) : null; /* freeze destination height */
-        r.fly = null; r._dySnap = true;
+  if (r.fly){
+    var k = clamp01((performance.now() - r.fly.t0) / r.fly.dur);
+    var e = k * k * k * (k * (k * 6 - 15) + 10);
+    r.tx = lerp(r.fly.x0, r.fly.x, e);
+    r.tz = lerp(r.fly.z0, r.fly.z, e);
+    r.dist = lerp(r.fly.d0, r.fly.d, e) * (1 + Math.sin(Math.PI * e) * 0.18);
+    r.gx = r.tx; r.gz = r.tz; r.gd = r.dist;
+    if (k >= 1){ r.dist = r.fly.d; r.fly = null; r._dySnap = true; r._dyTarget = null; }
+  } else if (dt > 0){
+    /* Pan polish (the old rig snapped back): dragging already moves goal and
+       camera together 1:1. On release a gentle, speed-capped glide decays
+       over ~2.5s while moving BOTH goal and camera, so the view simply
+       settles where the user left it. The slow settle below only eases the
+       camera toward the goal after programmatic moves (wheel/pinch/fly). */
+    if (!r.dragging){
+      var spd = Math.hypot(r.vx, r.vz);
+      var maxSpd = Math.max(10800, r.dist * 1.7);
+      if (spd > maxSpd){ r.vx *= maxSpd / spd; r.vz *= maxSpd / spd; spd = maxSpd; }
+      if (spd > 7.5){
+        r.gx += r.vx * dt; r.gz += r.vz * dt;
+        var decay = Math.exp(-dt * 1.7); r.vx *= decay; r.vz *= decay;
+        rigClamp(v);
+        r.tx = r.gx; r.tz = r.gz;
       }
-    } else {
-      var dz2 = r.gd - r.dist;
-      if (Math.abs(dz2) < Math.max(0.6, r.gd * 0.00002)) r.dist = r.gd; /* exact rest */
-      else r.dist += dz2 * (1 - Math.exp(-h * 10));
     }
-    var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
-    if (r._gyS == null) r._gyS = gy;
-    r._gyS += (gy - r._gyS) * (1 - Math.exp(-h * 2.5));
-    if (r.dy == null) r.dy = r._gyS;
-    if (r._dySnap && !r.dragging){
-      if (r._dyTarget == null) r._dyTarget = r._gyS;
-      var dErr = r._dyTarget - r.dy;
-      r.dy += dErr * (1 - Math.exp(-h * 11));
-      if (Math.abs(dErr) < Math.max(1, Math.abs(r._dyTarget) * 0.003)){ r.dy = r._dyTarget; r._dySnap = false; r._dyTarget = null; }
-    } else if (r.fly){
-      r.dy += (r._gyS - r.dy) * (1 - Math.exp(-h * 3.5)); /* ease along the flight path, smoothed */
-    }
+    var sp2 = 1 - Math.exp(-dt * 6.0);
+    var sz2 = 1 - Math.exp(-dt * 8.0);
+    r.tx += (r.gx - r.tx) * sp2; r.tz += (r.gz - r.tz) * sp2; r.dist += (r.gd - r.dist) * sz2;
+    if (Math.abs(r.gx - r.tx) < 0.3) r.tx = r.gx;
+    if (Math.abs(r.gz - r.tz) < 0.3) r.tz = r.gz;
+    if (Math.abs(r.gd - r.dist) < 0.3) r.dist = r.gd;
+  }
+  var gy = v.grid ? heightAt(v.grid, r.tx, r.tz) : 4;
+  /* Camera datum (user-confirmed + anti-tremble): pure panning NEVER moves
+     the aim height. It re-grounds only on discrete zoom/fly/pinch-end events
+     (_dySnap), and then smoothly — the raw slope sample is low-passed first
+     so steep x4 faces cannot make the camera tremble cell-to-cell, and the
+     continuous follow-while-zoom-settles drift is gone entirely. */
+  var dts = Math.max(dt || 0, 0.001);
+  if (r._gyS == null) r._gyS = gy;
+  r._gyS += (gy - r._gyS) * (1 - Math.exp(-dts * 2.5));
+  if (r.dy == null) r.dy = r._gyS;
+  if (r._pgd == null) r._pgd = r.gd;
+  if (Math.abs(r.gd - r._pgd) > 0.01){ r._dySnap = true; r._dyTarget = null; r._dyTarget = null; } /* any zoom-goal change re-grounds */
+  r._pgd = r.gd;
+  if (r._dySnap){
+    if (r._dyTarget == null) r._dyTarget = r._gyS; /* frozen at the event: later panning can never drag the aim height */
+    r.dy += (r._dyTarget - r.dy) * (1 - Math.exp(-dts * 9));
+    if (Math.abs(r._dyTarget - r.dy) < 0.5){ r.dy = r._dyTarget; r._dySnap = false; r._dyTarget = null; }
+  } else if (r.fly && dt > 0){
+    r.dy += (r._gyS - r.dy) * (1 - Math.exp(-dts * 3.5)); /* ease along the flight path, smoothed */
   }
   var f = smoothstep(1800, CAM_MAX, r.dist);
   var el = lerp(0.97, 0.60, f); /* steep near, shallower overview */
-  var ty = Math.max(r.dy, 0) + 30;
+  var ty = Math.max(r.dy, 0) + 22.5;
   cam.position.set(r.tx, ty + r.dist * Math.sin(el), r.tz + r.dist * Math.cos(el));
   cam.lookAt(r.tx, ty, r.tz);
-  /* No terrain legroom, no shake: the terrain never raises the camera on its
-     own, and explosions are light/particles/sound only — the view itself
-     must never tremble (user-confirmed repeatedly). */
+  /* No terrain legroom anywhere (user-confirmed): the terrain must never
+     raise the camera on its own. If a slope fills the view while zoomed
+     flat against a peak, the player zooms out or flies — their action. */
+  /* Camera shake removed for good (user-confirmed): explosions are light
+     and particles only — the view itself must never tremble. */
   cam.near = Math.max(0.5, r.dist * 0.035);
   cam.far = Math.max(540000, r.dist * 7);
   cam.updateProjectionMatrix();
@@ -2617,25 +2677,22 @@ function groundRay(v, clientX, clientY, out, planeY){
 function bindCamera(v){
   var el = v.renderer.domElement;
   var pointers = new Map();
-  var downAt = 0, downPos = null, moved = 0, lastGround = null, pinchD = 0;
-  var dragPlaneY = 0, pressTimer = 0, pressFired = false; /* plane locked per drag: zero feedback jitter */
-  function aimPlaneY(){
-    var r = v.rig;
-    return Math.max(r.dy || 0, 0) + 30; /* the aim plane (where the camera looks): perfect 1:1 cursor tracking on ANY slope */
-  }
+  var downAt = 0, downPos = null, moved = 0, lastGround = null, pinchD = 0, lastT = 0;
+  var dragPlaneY = 60, pressTimer = 0, pressFired = false; /* plane locked per drag: no pan jitter feedback */
   function groundOf(e, py){
-    var gy = py != null ? py : aimPlaneY();
+    var r = v.rig;
+    var gy = py != null ? py : (v.grid ? heightAt(v.grid, r.gx, r.gz) : 60);
     var out = new THREE.Vector3();
-    return groundRay(v, e.clientX, e.clientY, out, Math.max(gy, 1)) ? out : null;
+    return groundRay(v, e.clientX, e.clientY, out, Math.max(gy, 0.5)) ? out : null;
   }
-  /* long-press feedback ring on the ground (cancelled on move/release) */
+  /* long-press feedback ring on the ground (animated in the main loop) */
   function startPressRing(){
     cancelPressRing();
     if (!lastGround) return;
     var gy2 = v.grid ? heightAt(v.grid, lastGround.x, lastGround.z) : 4;
     var mesh = new THREE.Mesh(GEO.ringFlat, new THREE.MeshBasicMaterial({
       color: 0xffd34d, transparent: true, opacity: 0.95, depthWrite: false }));
-    mesh.position.set(lastGround.x, gy2 + 16, lastGround.z);
+    mesh.position.set(lastGround.x, gy2 + 12, lastGround.z);
     mesh.scale.set(135, 1, 135);
     mesh.renderOrder = 9;
     v.scene.add(mesh);
@@ -2654,11 +2711,11 @@ function bindCamera(v){
   el.addEventListener('pointerdown', function(e){
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     v.rig.touched = true; v.rig.dragging = true; v.rig.fly = null;
-    v.rig._dySnap = false; v.rig._dyTarget = null; /* a pan NEVER inherits pending vertical easing */
+    v.rig.vx = 0; v.rig.vz = 0;
     if (pointers.size === 1){
       downAt = performance.now(); downPos = [e.clientX, e.clientY]; moved = 0;
-      dragPlaneY = aimPlaneY(); /* locked aim plane for the whole gesture */
-      lastGround = groundOf(e, dragPlaneY);
+      dragPlaneY = Math.max(v.grid ? heightAt(v.grid, v.rig.gx, v.rig.gz) : 60, 7.5); /* locked for the whole drag */
+      lastGround = groundOf(e, dragPlaneY); lastT = e.timeStamp;
       /* hold still 600ms -> ground action (relocate/base menu, pick point).
          A quick tap only ever selects cities. */
       pressFired = false;
@@ -2686,13 +2743,12 @@ function bindCamera(v){
       if (pinchD > 0){
         var before = groundOf(mid, dragPlaneY);
         r.gd = clamp(r.gd * pinchD / Math.max(12, d), CAM_MIN, CAM_MAX);
-        r.dist = r.gd; /* pinch distance is immediate: zero lag, zero drift */
+        r.dist = r.gd;
         if (before){
           var after = groundOf(mid, dragPlaneY);
-          if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; }
+          if (after){ r.gx += before.x - after.x; r.gz += before.z - after.z; r.tx = r.gx; r.tz = r.gz; }
         }
         rigClamp(v);
-        r.tx = r.gx; r.tz = r.gz;
       }
       pinchD = d;
       return;
@@ -2700,10 +2756,13 @@ function bindCamera(v){
     if (moved < 5) return;
     var cur = groundOf(e, dragPlaneY);
     if (cur && lastGround){
-      /* 1:1 tracking on the locked aim plane — no velocity, no glide, no
-         smoothing lag: the camera is exactly under the finger, always. */
-      r.gx += clamp(lastGround.x - cur.x, -r.dist * 0.6, r.dist * 0.6);
-      r.gz += clamp(lastGround.z - cur.z, -r.dist * 0.6, r.dist * 0.6);
+      var now = e.timeStamp;
+      var dtm = Math.max(8, now - lastT); lastT = now;
+      var dxm = clamp(lastGround.x - cur.x, -r.dist, r.dist);
+      var dzm = clamp(lastGround.z - cur.z, -r.dist, r.dist);
+      r.gx += dxm; r.gz += dzm;
+      r.vx = lerp(r.vx, dxm / dtm * 1000, 0.4);
+      r.vz = lerp(r.vz, dzm / dtm * 1000, 0.4);
       rigClamp(v);
       r.tx = r.gx; r.tz = r.gz;
     }
@@ -2713,13 +2772,11 @@ function bindCamera(v){
     var wasTap = pointers.size === 1 && moved < 9 && !pressFired && performance.now() - downAt < 600;
     clearTimeout(pressTimer); cancelPressRing();
     pointers.delete(e.pointerId);
-    if (pinchD > 0 && pointers.size < 2){
-      var rg2 = v.rig; /* pinch end re-grounds at the gesture point */
-      rg2._dySnap = true; rg2._dyTarget = v.grid ? heightAt(v.grid, rg2.gx, rg2.gz) : null;
-    }
+    if (pinchD > 0 && pointers.size < 2) v.rig._dySnap = true; /* pinch end re-grounds like a zoom */
     if (pointers.size < 2) pinchD = 0;
     if (!pointers.size){
-      v.rig.dragging = false; /* camera stops instantly, right here, forever */
+      v.rig.dragging = false;
+      if (e.timeStamp - lastT > 90){ v.rig.vx = 0; v.rig.vz = 0; }
       lastGround = null;
     }
     if (wasTap) handleTap(v, e.clientX, e.clientY, false);
@@ -2731,7 +2788,8 @@ function bindCamera(v){
     e.preventDefault();
     var r = v.rig;
     r.touched = true; r.fly = null;
-    var before = groundOf(e); /* aim-plane anchor: rock-stable on steep slopes */
+    r._dySnap = true; r._dyTarget = null; /* wheel zoom re-grounds (smoothed in rigApply) */
+    var before = groundOf(e);
     var old = r.gd;
     r.gd = clamp(old * Math.exp(clamp(e.deltaY, -240, 240) * 0.0013), CAM_MIN, CAM_MAX);
     if (before){
@@ -2739,9 +2797,7 @@ function bindCamera(v){
       r.gx = before.x + (r.gx - before.x) * k;
       r.gz = before.z + (r.gz - before.z) * k;
       rigClamp(v);
-      r.tx = r.gx; r.tz = r.gz; /* tight anchor: zero post-zoom sideways slide */
     }
-    r._dySnap = true; r._dyTarget = v.grid ? heightAt(v.grid, r.gx, r.gz) : null; /* re-ground at the anchor, briefly eased */
   }, { passive: false });
   v._bindCamCleanup = function(){};
 }
@@ -3392,8 +3448,9 @@ window.ExternalWorld = {
   dayNightAt: dayNightAt,
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-11', quality: qualityLevel(), fps: view._fps || 0,
+    return { version: 'external-world-12', quality: qualityLevel(), fps: view._fps || 0,
       trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
+      lumberClusters: view._stats.lumberClusters || 0,
       rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };
