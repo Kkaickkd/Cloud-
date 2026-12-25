@@ -1948,6 +1948,12 @@ function errText(data){
   if (tpl) return tpl.replace(/\{(\w+)\}/g,(_,p)=>params[p]??'');
   return data?.error || t('errGeneric');
 }
+/* توكن الجلسة بديل الكوكي: قد يرفض المتصفح كوكي الطرف الثالث داخل إطار
+   المعاينة فينجح الدخول ولا تثبت الجلسة؛ التوكن يُحفظ محليًا (أو بالذاكرة
+   إن حُظر التخزين) ويُرسل Bearer في كل طلب لاحق */
+function _getTok(){try{return localStorage.getItem('cw_token')||window._cwTok||'';}catch(e){return window._cwTok||'';}}
+function _setTok(t){window._cwTok=t;try{localStorage.setItem('cw_token',t);}catch(e){}}
+function _clearTok(){window._cwTok='';try{localStorage.removeItem('cw_token');}catch(e){}}
 async function api(path,opts={}){
   /* 3.6.70: أثناء دخول المالك مدينة لاعب، أي إجراء عادي يُوقف حتى لا
      يقع على مدينة المالك نفسه بالخطأ؛ المسموح تدخلات المالك فقط */
@@ -1962,13 +1968,14 @@ async function api(path,opts={}){
   const timer=setTimeout(()=>ctl.abort(),timeoutMs||30000);
   let r;
   try{r=await fetch(path,{credentials:'same-origin',signal:ctl.signal,
-    headers:{'Content-Type':'application/json',...(rest.headers||{})},...rest,
+    headers:{'Content-Type':'application/json',...(_getTok()?{Authorization:'Bearer '+_getTok()}:{}),...(rest.headers||{})},...rest,
     body:rest.body?JSON.stringify(rest.body):undefined});}
   catch(e){clearTimeout(timer);
     const err=new Error(lang==='en'?'Connection timed out — try again':'انقطع الاتصال أو تأخر الخادم — حاول مرة أخرى');
     err.code='network_timeout';throw err;}
   clearTimeout(timer);
   const data=await r.json().catch(()=>({}));
+  if(data&&typeof data.token==='string'&&data.token)_setTok(data.token);
   if(!r.ok){const e=new Error(errText(data));e.code=data.code;e.params=data.params;throw e;}
   return data;
 }
@@ -2057,7 +2064,7 @@ async function auth(kind){
           body:{username:$('username').value.trim(),...codes}});
       }catch(e){
         if(e.code==='login_required'){
-          savedSessionUser='';
+          savedSessionUser='';_clearTok();
           const note=$('savedSessionNote');
           if(note){note.style.display='block';
             note.textContent=lang==='en'
@@ -2117,7 +2124,7 @@ function closeRegisterDone(){
   $('createView')?.scrollIntoView({behavior:'smooth',block:'start'});
   setTimeout(()=>$('cityName')?.focus(),380);
 }
-async function logout(){localStorage.removeItem('cw_remember');
+async function logout(){localStorage.removeItem('cw_remember');_clearTok();
   localStorage.removeItem('cw_exit_grace_until');
   await api('/api/logout',{method:'POST'}).catch(()=>{});location.reload();}
 /* ===== زر الرجوع في الجوال (3.6.78 بطلب وليد) =====
@@ -2137,7 +2144,7 @@ function scheduleGraceLogout(until){
   const ms=Math.max(0,until-Date.now());
   _graceTimer=setTimeout(async()=>{
     clearExitGrace();savedSessionUser='';
-    localStorage.removeItem('cw_remember');
+    localStorage.removeItem('cw_remember');_clearTok();
     await api('/api/logout',{method:'POST'}).catch(()=>{});
     clearSavedPasswordStars();savedPasswordEdited=true;
     const pw=$('password');if(pw)pw.placeholder='';
@@ -5255,7 +5262,8 @@ async function savePayLinks(){
 }
 function connectEvents(){
   if(es) es.close();
-  es=new EventSource('/api/events');
+  const _et=_getTok();
+  es=new EventSource('/api/events'+(_et?('?token='+encodeURIComponent(_et)):''));
   es.addEventListener('presence',e=>{const d=JSON.parse(e.data);$('onlineBox').textContent=t('online',{n:d.online});});
   es.addEventListener('ready',e=>{const d=JSON.parse(e.data);$('onlineBox').textContent=t('online',{n:d.online});});
   es.addEventListener('message',e=>{

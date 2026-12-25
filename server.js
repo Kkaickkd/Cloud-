@@ -23,6 +23,7 @@ function travelMs(mode, distanceKm, speedFactor=1){
   return Math.round(Math.max(20e3, minutes*60e3)*TRAVEL_TIME_SCALE);
 }
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const AUTH_DEBUG = process.env.AUTH_DEBUG === '1'; /* تشخيص طلبات الدخول عند الحاجة: عناوين وحالات فقط، دون أسرار */
 const MAX_SSE_TOTAL = Number(process.env.MAX_SSE_TOTAL || 20000);
 const MAX_SSE_PER_USER = Number(process.env.MAX_SSE_PER_USER || 3);
 const BODY_LIMIT = Number(process.env.BODY_LIMIT_BYTES || 131072); /* 3.6.66: بطاقات الموارد 45 خيارًا رفعت حجم إعدادات باقات المالك فوق 32KB */
@@ -1431,8 +1432,16 @@ function verifySessionToken(token){
     return payload;
   } catch { return null; }
 }
+/* توكن الجلسة: كوكي، أو ترويسة Bearer، أو ?token= (للاتصال الحي SSE).
+   داخل إطار المعاينة قد يرفض المتصفح كوكي الطرف الثالث فلا يُعتمد عليه وحده */
+function sessionToken(req){
+  const c = parseCookies(req).cw_session; if (c) return c;
+  const ah = String(req.headers.authorization||'');
+  if (ah.startsWith('Bearer ')) { const t = ah.slice(7).trim(); if (t) return t; }
+  try { return new URL(req.url, 'http://localhost').searchParams.get('token') || ''; } catch { return ''; }
+}
 function authUser(req){
-  const token = parseCookies(req).cw_session; if (!token) return null;
+  const token = sessionToken(req); if (!token) return null;
   const payload = verifySessionToken(token);
   if (payload) {
     if (db.prepare('SELECT 1 FROM revoked_sessions WHERE token_hash=?').get(sha256(token))) return null;
@@ -1603,7 +1612,7 @@ async function requireSecondFactor(user,body){
 }
 function requireReauth(req,user){
   if(!user.totp_enabled&&process.env.OWNER_REAUTH!=='1')return;
-  const token=parseCookies(req).cw_session;
+  const token=sessionToken(req);
   const session=token?db.prepare('SELECT reauth_until FROM sessions WHERE token_hash=?')
     .get(sha256(token)):null;
   if(!session||session.reauth_until<now())
@@ -1612,7 +1621,7 @@ function requireReauth(req,user){
 /* إعادة مصادقة إلزامية دائمًا للعمليات الأشد حساسية (فك قلعة/كلمة مؤقتة):
    حتى لو لم يفعّل المالك التحقق بخطوتين، يلزمه تأكيد كلمته خلال آخر 10 دقائق. */
 function requireFreshReauth(req){
-  const token=parseCookies(req).cw_session;
+  const token=sessionToken(req);
   const session=token?db.prepare('SELECT reauth_until FROM sessions WHERE token_hash=?')
     .get(sha256(token)):null;
   if(!session||session.reauth_until<now())
@@ -1626,9 +1635,13 @@ function startSession(res, userId, remember){
   const token = signSession({ un:user.username, ep:Number(user.session_epoch||0),
     exp, rem:remember?1:0, jti:crypto.randomBytes(12).toString('hex') });
   db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(sha256(token), userId, exp);
-  const secure = process.env.COOKIE_SECURE === '1' ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `cw_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${days*86400}; Expires=${new Date(exp).toUTCString()}${secure}`);
-  return days;
+  const secureEnv = process.env.COOKIE_SECURE === '1';
+  const secure = secureEnv ? '; Secure' : '';
+  /* مع Secure نستخدم SameSite=None لتعمل الجلسة داخل الإطارات الخارجية قدر الإمكان،
+     والتوكن المُعاد في جسم الرد بديل كامل عند منع كوكي الطرف الثالث */
+  const sameSite = secureEnv ? 'None' : 'Lax';
+  res.setHeader('Set-Cookie', `cw_session=${token}; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=${days*86400}; Expires=${new Date(exp).toUTCString()}${secure}`);
+  return { days, token };
 }
 function publicUser(u){ return { id:u.id, username:u.username, role:u.role, lang:u.lang||'ar', mutedUntil:u.muted_until, createdAt:u.created_at, mustChangePassword:!!u.must_change_password }; }
 function paymentLinks(){
@@ -1800,8 +1813,8 @@ route('POST','/api/setup-owner', async (req,res)=>{
   if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(username)) throw new HttpError(400,'اسم مستخدم غير صالح','username_invalid');
   if (password.length < 8) throw new HttpError(400,'كلمة المرور 8 أحرف على الأقل','password_short');
   const r = db.prepare('INSERT INTO users(username,pass_hash,role,created_at) VALUES(?,?,?,?)').run(username, await hashPassword(password), 'owner', now());
-  startSession(res, Number(r.lastInsertRowid), body.remember!==false);
-  sendJson(res,201,{ user:{ id:Number(r.lastInsertRowid), username, role:'owner' } });
+  const sess=startSession(res, Number(r.lastInsertRowid), body.remember!==false);
+  sendJson(res,201,{ user:{ id:Number(r.lastInsertRowid), username, role:'owner' }, token:sess.token });
 });
 
 route('POST','/api/register', async (req,res)=>{
@@ -1813,8 +1826,8 @@ route('POST','/api/register', async (req,res)=>{
   if (db.prepare('SELECT id FROM users WHERE username=? COLLATE NOCASE').get(username)) throw new HttpError(409,'اسم المستخدم مستخدم','username_taken');
   const lang = body.lang === 'en' ? 'en' : 'ar';
   const r = db.prepare('INSERT INTO users(username,pass_hash,role,lang,created_at,last_seen_public_id) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(id),0) FROM messages WHERE recipient_id IS NULL))').run(username, await hashPassword(password), 'player', lang, now());
-  const id = Number(r.lastInsertRowid); startSession(res, id, body.remember!==false);
-  sendJson(res,201,{ user:{ id, username, role:'player', lang } });
+  const id = Number(r.lastInsertRowid); const sess=startSession(res, id, body.remember!==false);
+  sendJson(res,201,{ user:{ id, username, role:'player', lang }, token:sess.token });
 });
 route('POST','/api/login', async (req,res)=>{
   const body = await readBody(req);
@@ -1841,10 +1854,10 @@ route('POST','/api/login', async (req,res)=>{
   db.prepare('UPDATE users SET failed_logins=0,locked_until=0 WHERE id=?').run(u.id);
   securityEvent(u.id,'login_success');
   if (u.banned_until > now()) throw bannedError(u);
-  const sessionDays=startSession(res, u.id, body.remember!==false); sendJson(res,200,{ user: publicUser(u), sessionDays, mustChangePassword:!!u.must_change_password });
+  const sess=startSession(res, u.id, body.remember!==false); sendJson(res,200,{ user: publicUser(u), sessionDays:sess.days, token:sess.token, mustChangePassword:!!u.must_change_password });
 });
 route('POST','/api/logout', async (req,res)=>{
-  const token = parseCookies(req).cw_session;
+  const token = sessionToken(req);
   if (token) { db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sha256(token));
     db.prepare('INSERT OR IGNORE INTO revoked_sessions(token_hash,expires_at) VALUES(?,?)')
       .run(sha256(token), now()+REMEMBER_DAYS*86400e3); }
@@ -1866,19 +1879,19 @@ route('POST','/api/session/resume', async (req,res)=>{
   if(body.username&&String(body.username).trim().toLowerCase()!==u.username.toLowerCase())
     throw new HttpError(401,'اسم المستخدم لا يطابق الجلسة المحفوظة — أدخل كلمة المرور','login_required');
   await requireSecondFactor(u,body);
-  const oldToken=parseCookies(req).cw_session;
+  const oldToken=sessionToken(req);
   if(oldToken)db.prepare('UPDATE sessions SET grace_until=0 WHERE token_hash=?').run(sha256(oldToken));
   securityEvent(u.id,'session_resumed');
   /* تجديد متدحرج: كل دخول بالجلسة المحفوظة يمدّدها 180 يومًا فتصمد بعد
      إغلاق التطبيق وإعادة فتحه مرارًا دون إعادة كتابة كلمة المرور */
-  const sessionDays=startSession(res,u.id,true);
-  sendJson(res,200,{user:publicUser(u),resumed:true,sessionDays,mustChangePassword:!!u.must_change_password});
+  const sess=startSession(res,u.id,true);
+  sendJson(res,200,{user:publicUser(u),resumed:true,sessionDays:sess.days,token:sess.token,mustChangePassword:!!u.must_change_password});
 });
 /* خروج صريح من المدينة بزر الرجوع: تُحفظ الجلسة 5 دقائق للعودة بضغط «دخول»
    دون كلمة مرور، وبعدها يُلغى تسجيل الدخول تلقائيًا (يفرضه authUser). */
 route('POST','/api/session/exit', async (req,res)=>{
   const u=requireUser(req);
-  const token=parseCookies(req).cw_session;
+  const token=sessionToken(req);
   const graceUntil=now()+5*60000;
   db.prepare('INSERT OR IGNORE INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)')
     .run(sha256(token),u.id,now()+REMEMBER_DAYS*86400e3);
@@ -5500,7 +5513,7 @@ route('POST','/api/auth/reauth', async (req,res)=>{
   if(!(await verifyPassword(String(body.password||''),fresh.pass_hash))
      ||!verifyTotp(fresh,body.totp))
     throw new HttpError(401,'إعادة المصادقة غير صحيحة','reauth_invalid');
-  const token=parseCookies(req).cw_session;
+  const token=sessionToken(req);
   db.prepare('UPDATE sessions SET reauth_until=? WHERE token_hash=?')
     .run(now()+10*60000,sha256(token));
   securityEvent(user.id,'reauth_success');
@@ -6726,6 +6739,12 @@ const server = http.createServer(async (req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://localhost');
+    if(AUTH_DEBUG&&['/api/login','/api/register','/api/session/resume','/api/me','/api/logout'].includes(url.pathname)){
+      const h=req.headers;
+      const cnames=String(h.cookie||'').split(';').map(s=>s.split('=')[0].trim()).filter(Boolean).join(',');
+      console.log('[authdebug]',req.method,url.pathname,'origin='+(h.origin||'-'),'host='+(h.host||'-'),'xfh='+(h['x-forwarded-host']||'-'),'xoh='+(h['x-original-host']||'-'),'sfs='+(h['sec-fetch-site']||'-'),'cookies=['+cnames+']','xff1='+String(h['x-forwarded-for']||'').split(',')[0]);
+      res.on('finish',()=>console.log('[authdebug] ->',req.method,url.pathname,res.statusCode));
+    }
     if(req.method==='POST'&&req.headers.origin){
       try{
         const originHost=new URL(req.headers.origin).host;
@@ -6735,6 +6754,12 @@ const server = http.createServer(async (req,res)=>{
         const hosts=[req.headers.host];
         if(TRUST_PROXY&&req.headers['x-forwarded-host'])
           hosts.push(String(req.headers['x-forwarded-host']).split(',')[0].trim());
+        if(TRUST_PROXY&&req.headers['x-original-host'])
+          hosts.push(String(req.headers['x-original-host']).split(',')[0].trim());
+        if(TRUST_PROXY&&req.headers.forwarded){
+          const m=/host=([^;,"]+)/i.exec(String(req.headers.forwarded));
+          if(m)hosts.push(m[1].trim().replace(/\]$/,''));
+        }
         /* Fetch Metadata من المتصفح لا تُزوَّر من صفحة ويب: same-origin موثوق */
         const fetchSite=String(req.headers['sec-fetch-site']||'');
         if(!(TRUST_PROXY&&['same-origin','same-site','none'].includes(fetchSite))&&!hosts.includes(originHost))
