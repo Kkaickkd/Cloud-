@@ -12,7 +12,7 @@ function settleRejection(x, y){
   if (!WorldTerrain) return null;
   const w = WorldTerrain.gameToWorld(x, y);
   const env = WorldTerrain.sample(w.x, w.z);
-  if (env.y < 0.8) return 'water';
+  if (env.y < 16) return 'water'; /* waterline: heights x20 (0.8 at the old scale) — nobody settles in the sea/lakes (user) */
   if (env.mountain >= 0.30) return 'mountain';
   return null;
 }
@@ -6874,7 +6874,45 @@ setInterval(()=>{ try {
   db.prepare('DELETE FROM city_snapshots WHERE created_at<?').run(t - packConfig().snapshotMaxAgeDays*86400e3);
 } catch(e){ console.error('[cleanup]', e.message); } }, 3600e3).unref();
 setInterval(()=>{ try { processConstructions(); processProductions(); processDueAttacks(); } catch(e){ console.error('[attacks]', e.message); } }, 2000).unref();
+/* ترحيل آلي عند الإقلاع (طلب وليد: لا مدن في البحر — كل المدن داخل الأرض):
+   أي مدينة/قاعدة عالقةٌ فوق ماء أو قمة (بيانات قديمة قبل منع التوطين)
+   تُنقل إلى أقرب خلية يابسة صالحة بعيدةٍ عن بقية المدن 240 وحدة كحدٍّ أدنى. */
+function migrateStrandedOnLand(){
+  const taken = db.prepare('SELECT id, map_x x, map_y y FROM cities WHERE map_x IS NOT NULL').all()
+    .map(c => ({ kind:'city', id:c.id, x:c.x, y:c.y }));
+  try {
+    for (const b of db.prepare('SELECT id, map_x x, map_y y FROM military_bases WHERE map_x IS NOT NULL').all())
+      taken.push({ kind:'base', id:b.id, x:b.x, y:b.y });
+  } catch(e){ /* جدول القواعد قد لا يوجد بعد في قواعد قديمة */ }
+  const tooClose = (x, y, self) => taken.some(o => o !== self && (x-o.x)*(x-o.x) + (y-o.y)*(y-o.y) < 240*240);
+  const nearestLand = (from, self) => {
+    for (let r = 0; r <= 4000; r += 8){
+      const steps = Math.max(10, Math.floor(r * 0.9));
+      for (let i = 0; i < steps; i++){
+        const a = (i / steps) * Math.PI * 2;
+        const x = Math.round(from.x + Math.cos(a) * r), y = Math.round(from.y + Math.sin(a) * r);
+        if (x < 0 || x > 10000 || y < 0 || y > 10000) continue;
+        if (settleRejection(x, y)) continue;
+        if (tooClose(x, y, self)) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  };
+  let moved = 0;
+  for (const t of taken){
+    if (!settleRejection(t.x, t.y)) continue;
+    const spot = nearestLand(t, t);
+    if (!spot) continue;
+    if (t.kind === 'city') db.prepare('UPDATE cities SET map_x=?, map_y=? WHERE id=?').run(spot.x, spot.y, t.id);
+    else db.prepare('UPDATE military_bases SET map_x=?, map_y=? WHERE id=?').run(spot.x, spot.y, t.id);
+    t.x = spot.x; t.y = spot.y; moved++;
+    console.log(`[dry-land] ${t.kind} ${t.id} كان في البحر/الجبال ← نُقل إلى اليابسة (${spot.x}, ${spot.y})`);
+  }
+  if (moved) console.log(`[dry-land] أعيد توطين ${moved} موقعًا على الأرض الجافة — لا مدن في البحر بعد الآن`);
+}
 if (require.main === module) {
+  try { migrateStrandedOnLand(); } catch(e){ console.error('[dry-land]', e.message); }
   try { processDueAttacks(); } catch(e){ console.error('[attacks-boot]', e.message); }
   server.listen(PORT, HOST, ()=> console.log(`🏙️ البقاء للأقوى تعمل على http://${HOST}:${PORT} (قاعدة البيانات: ${DB_PATH})`));
 }

@@ -120,6 +120,28 @@ palace levels, attacks and bases are the same data, re-projected.
   Name + power labels restored with the old rule: your own city always shows
   them; other cities only while selected; always floating above the city,
   never written on the model.
+- Land x15, peaks x20, tested-smooth camera, dry-land guarantee (v3.6.97):
+  the whole continent similarity-scaled to 432000 units (same organised map,
+  same relative geography — field frequencies divided by 15, warp reach x15),
+  relief x20 via HEIGHT_SCALE 2400 (peaks ~78000; elevation-space unchanged,
+  so every shoreline/lake/border is exactly where it was, only taller).
+  Capitals x15 with the land (5443..11032), camera range/home/fog/sky/sea/
+  clouds/shadows/vegetation sizes/spacing all carried x15, decorations x15 in
+  count and size (660 mines, 450 caves, 840 wells, 720 lumberjack huts, 330
+  lake + 270 coast fishermen, exactly 75 great boulders with sheds). Camera
+  drag pipeline field-tested frame by frame in the stub harness and rebuilt:
+  the drag/wheel anchor plane is now the AIM plane (was terrain height at the
+  target — the near-mountain tremble source), drag velocity is time-windowed
+  and hard-capped (was spiking to absurd glides that read as the camera
+  pushing away on its own), the zoom-goal datum watcher is deleted (it fired
+  mid-flight/mid-glide and kept vertical easing alive during pans), snaps are
+  explicit frozen-target eases cancelled by any new pan, and the glide stops
+  dead. New stub asserts: dy bit-frozen during a 30-step drag, max per-frame
+  step bounded, camera perfectly still after release. No-cities-in-the-sea is
+  now boot-guaranteed: settle rejection (water y<16 at the x20 scale,
+  mountain>=0.30) still guards creation/relocation/bases, and a startup
+  migration moves any legacy stranded city/base to the nearest dry, uncrowded
+  cell (preview DB: 7 sea cities + 1 mountain city relocated on boot).
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

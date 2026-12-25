@@ -133,7 +133,7 @@ const view = global.ExternalWorld._viewForTest();
 ok('شبكة ارتفاعات كاملة بلا فواصل', !!view.grid && view.grid.heights.length === 769 * 769);
 ok('لكل موقع وكيل نقر (proxy) وموضع مدينة', view.cityProxies.length === 6 && view.cityPos.me && view.cityPos[2] && view.cityPos['base9']);
 ok('موضع الذات عند إحداثيات الخادم المحوّلة', Math.abs(view.cityPos.me.x) < 0.01 && Math.abs(view.cityPos.me.z) < 0.01);
-ok('عواصم مربعة بثلاثة أمثال الحجم: نصف قطر الكبرى تجاوز ٣٠٠ وحدة', view.citySites[3] && view.citySites[3].R > 300 && view.citySites[2] && view.citySites[2].R > 180);
+ok('عواصم مربعة ×15 مع الأرض: نصف قطر الكبرى تجاوز 4500 وحدة', view.citySites[3] && view.citySites[3].R > 4500 && view.citySites[2] && view.citySites[2].R > 2700);
 let triCount = 0, nanVerts = 0;
 view.terrainMeshes.forEach(m => {
   const p = m.geometry.attributes.position.array;
@@ -161,7 +161,7 @@ global.City3D.focusPoint(5350, 4650);
 await new Promise(r => setTimeout(r, 980)); /* flyTo is wall-clock based, like a real browser */
 pump(4);
 const after = global.City3D.getGlobeState();
-ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 1008) < 36 && Math.abs(after.tz - (-1008)) < 36 && after.dist < before.dist + 10);
+ok('focusPoint نقل الكاميرا قرب المدينة المستهدفة', Math.abs(after.tx - 15120) < 540 && Math.abs(after.tz - (-15120)) < 540 && after.dist < before.dist + 10);
 global.City3D.focusSelf();
 await new Promise(r => setTimeout(r, 980));
 pump(4);
@@ -174,12 +174,12 @@ ok('الكاميرا ثابتة تمامًا بعد الاستقرار (بلا �
    only the player's zoom/flight may re-ground its aim height */
 pump(46); /* let the flight-end re-grounding ease settle completely */
 const dyHome = view.rig.dy, camYHome = view.camera.position.y;
-view.rig.tx = view.rig.gx = -8640; view.rig.tz = view.rig.gz = -3840; /* NW massif (ground ~540) */
+view.rig.tx = view.rig.gx = -129600; view.rig.tz = view.rig.gz = -57600; /* NW massif (ground ~39600 at x20) */
 pump(6);
 ok('تحريك الكاميرا فوق الجبال لا يرفع ارتفاعها تلقائيًا', Math.abs(view.rig.dy - dyHome) < 0.05 && Math.abs(view.camera.position.y - camYHome) < 0.05);
-view.rig.gd = 900; /* wheel/pinch-style zoom goal change */
-pump(60);
-ok('التقريب (فعل اللاعب) يعيد ضبط ارتفاع الكاميرا على أرض الهدف', view.rig.dy > dyHome + 200);
+for (var wi = 0; wi < 14; wi++) view.renderer.domElement.emit('wheel', { clientX: 450, clientY: 300, deltaY: -240, timeStamp: performance.now(), preventDefault: function(){} }); /* real wheel ticks */
+pump(90);
+ok('التقريب بالعجلة (فعل اللاعب) يعيد ضبط ارتفاع الكاميرا على أرض الهدف', view.rig.dy > dyHome + 3000);
 global.City3D.resetGlobeView();
 await new Promise(r => setTimeout(r, 920));
 pump(4);
@@ -209,6 +209,33 @@ global.City3D.setPickMode(true);
 await tapLong(450, 310);
 ok('وضع النقل onPickPoint بـlat/lon متسقين', picked && picked.lat >= -90 && picked.lat <= 90 && picked.lon >= -180 && picked.lon <= 180
   && Math.abs(picked.x - 5000) < 900 && Math.abs(picked.y - 5000) < 900);
+
+/* camera smoothness field test (user: test the camera movement yourself):
+   simulated drag across the continent, frame by frame — the aim height must
+   stay EXACTLY frozen, every frame's step bounded (no jumps/teleports), and
+   after release the camera must come to a complete permanent stop */
+global.City3D.resetGlobeView();
+await new Promise(r => setTimeout(r, 920));
+pump(160); /* flight + re-ground fully settled */
+const dragDy = view.rig.dy;
+const dragSamples = [];
+canvas.emit('pointerdown', { pointerId: 1, clientX: 450, clientY: 300, timeStamp: performance.now() });
+const tDrag0 = performance.now();
+for (let di = 1; di <= 30; di++){
+  canvas.emit('pointermove', { pointerId: 1, clientX: 450 - di * 10, clientY: 300 + di * 6, timeStamp: tDrag0 + di * 16 });
+  pump(1);
+  dragSamples.push({ x: view.rig.tx, z: view.rig.tz });
+}
+ok('سحب الكاميرا: ارتفاع الهدف مجمّد تمامًا طوال السحب (بلا أي رج)', view.rig.dy === dragDy);
+let maxStep = 0;
+for (let di = 1; di < dragSamples.length; di++)
+  maxStep = Math.max(maxStep, Math.hypot(dragSamples[di].x - dragSamples[di-1].x, dragSamples[di].z - dragSamples[di-1].z));
+ok(`سحب الكاميرا: كل خطوة إطار محدودة بلا قفزات (أقصى خطوة ${Math.round(maxStep)})`, maxStep > 0 && maxStep < view.rig.dist * 0.2);
+canvas.emit('pointerup', { pointerId: 1, clientX: 150, clientY: 480, timeStamp: performance.now() });
+pump(400); /* ≈6.4s of frames: any glide must be long decayed */
+const restA = { x: view.camera.position.x, y: view.camera.position.y, z: view.camera.position.z, tx: view.rig.tx, tz: view.rig.tz };
+pump(120);
+ok('بعد الإفلات: الكاميرا تتوقف تمامًا ولا تنجرف ولا ترج أبدًا', Math.hypot(view.camera.position.x - restA.x, view.camera.position.y - restA.y, view.camera.position.z - restA.z) < 0.01 && view.rig.tx === restA.tx && view.rig.tz === restA.tz);
 
 /* highlight migration */
 global.City3D.highlightPoint(5350, 4650);
