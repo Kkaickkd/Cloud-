@@ -54,16 +54,12 @@ ok('الشمال أبرد من الوسط عند نفس الارتفاع الت�
   }
   ok('الصحراء محصورة في الحزام الجنوبي الغربي — لا رمل داخل الخضراء', badDesert === 0);
   ok('الثلج محصور في الشمال أو القمم العالية جدًا', badSnow === 0);
-  ok('لا بحر داخل القارة — الماء الداخلي بحيرات وأنهار فقط', innerSea === 0);
+  ok('لا بحر داخل القارة — الماء الداخلي بحيرات فقط', innerSea === 0);
 }
 
-/* rivers exist as wet carved lines */
-for (const line of WT.RIVERS){
-  const p = line[1];
-  const e = WT.sample(p[0], p[1]);
-  assert(e.riverDist < 0.5 && e.riverWet > 0.9, 'river point wet');
-}
-ok('كل الأنهار المخططة موجودة في الحقل', true);
+/* no rivers at all (user-confirmed): none declared, none carved, never wet */
+ok('لا أنهار في الحقل نهائيًا — لا خطوط مائية منحوتة', WT.RIVERS.length === 0
+  && WT.sample(384, 1632).riverWet === 0 && WT.sample(384, 1632).riverDist === Infinity);
 
 /* coordinate migration round-trips (server 0..10000 unchanged) */
 for (const [x, y] of [[0,0],[10000,10000],[5000,5000],[1234,8765],[9999,1],[42,4242]]){

@@ -124,7 +124,8 @@ const stats = global.City3D.getWorldStats();
 console.log('   stats:', stats);
 ok('إحصاءات العالم: ٦ مواقع (مدن+قاعدة)', stats && stats.cities === 6);
 ok('تضاريس مقسمة ٦٤ قطعة', stats && stats.chunks === 64);
-ok('غابات كثيفة على القارة الأوسع (هدف الجودة العالية 34000)', stats && stats.trees > 15000 && stats.trees <= 34000);
+ok('أشجار منظمة أقل عددًا (هدف الجودة العالية 13000)', stats && stats.trees > 4000 && stats.trees <= 13000);
+ok('أشجار قطبية بيضاء وأشجار نخل موجودة بأنواع مستقلة', stats && stats.frost > 0 && stats.palms > 0);
 ok('صخور وشجيرات مثبّتة', stats && stats.rocks > 100 && stats.bushes > 100);
 
 /* view internals: terrain seams/capitals/proxies real */
@@ -140,6 +141,9 @@ view.terrainMeshes.forEach(m => {
   for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) nanVerts++;
 });
 ok(`مثلثات التضاريس بلا NaN (${Math.round(triCount)} مثلث)`, triCount > 60000 && nanVerts === 0);
+let borderWall = null;
+view.terrainGroup.traverse(o => { if (o.name === 'borderWall') borderWall = o; });
+ok('سور حدودي ضخم حول الخريطة كلها', !!borderWall && borderWall.geometry.attributes.position.count > 5000);
 /* capital geometry: merged batches built (near LOD objects exist) */
 let lodNear = 0, meshCount = 0, capitalVerts = 0;
 view.capitalGroup.traverse(o => { if (o.isLOD) lodNear++; if (o.isMesh && o.geometry && o.geometry.attributes.position){ meshCount++; capitalVerts += o.geometry.attributes.position.count; } });

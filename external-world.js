@@ -1,6 +1,6 @@
 /* البقاء للأقوى — External World (Stage 1-3): a massive continuous continent
    replaces the old globe as the world map. Deterministic terrain fields come
-   from world-terrain.js; this file renders chunked terrain, water, rivers,
+   from world-terrain.js; this file renders chunked terrain, water (sea + lakes only — no rivers),
    instanced vegetation/rocks, progression capitals per nation, strategy
    pan/zoom camera and the migrated attack/march visuals.
 
@@ -276,8 +276,9 @@ function drawRoofCell(g, px, py, kind, rng){
    14-15 spare. No mipmaps + LinearFilter, exactly like the internal city. */
 function facadeAtlasTex(){
   if (facadeAtlasTex._t) return facadeAtlasTex._t;
-  var cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  var cv = document.createElement('canvas'); cv.width = cv.height = 1024;
   var g = cv.getContext('2d');
+  g.scale(2, 2); /* draw the 512 atlas at 2x: crisper facades in close-up */
   var pals = {
     green:    { base: '#e9ddc2', dark: '#c6b894', trim: '#f6efdd' },
     desert:   { base: '#dfc294', dark: '#bd9c66', trim: '#f0dcba', courses: true },
@@ -493,11 +494,12 @@ GeoBatch.prototype.ball = function(x, y, z, r, sy, color){
 var view = null;
 var pendingQuality = null;
 var QUALITY = {
-  high:   { trees: 34000, rocks: 7000, bushes: 11000, pr: 1.75 },
-  medium: { trees: 20000, rocks: 4200, bushes: 6500, pr: 1.4 },
-  low:    { trees: 9000,  rocks: 2000, bushes: 3000, pr: 1 },
-}; /* lush counts (user request): real forests in green country on the
-     28800 continent, kept off by cell-chunked instancing + frustum culling */
+  high:   { trees: 13000, rocks: 6000, bushes: 9000, pr: 1.75 },
+  medium: { trees: 8500, rocks: 3600, bushes: 5500, pr: 1.4 },
+  low:    { trees: 4200, rocks: 1800, bushes: 2600, pr: 1 },
+}; /* organised, spaced woods (user request: the old 34k scatter was too much):
+     mountain-ring forests + spaced groves, kept off the GPU budget by
+     cell-chunked instancing + frustum culling */
 function qualityLevel(){
   var q = pendingQuality || 'auto';
   if (QUALITY[q]) return q;
@@ -688,10 +690,6 @@ function buildTerrainAndVegetation(v, sites){
   }
   /* water: animated normal-map sea — drifting swell + sun glitter path */
   var wtex = waterTexture();
-  if (!waterTexture._river){
-    var rt = wtex.clone(); rt.repeat.set(1, 1); rt.needsUpdate = true; waterTexture._river = rt;
-    var rn = waterNormalTexture().clone(); rn.repeat.set(1, 1); rn.needsUpdate = true; waterTexture._riverN = rn;
-  }
   var waterMat = new THREE.MeshStandardMaterial({ map: wtex, normalMap: wtex._n,
     normalScale: new THREE.Vector2(0.9, 0.9), color: 0xa9cfe2,
     transparent: true, opacity: 0.90, roughness: 0.16, metalness: 0.05 });
@@ -711,42 +709,7 @@ function buildTerrainAndVegetation(v, sites){
       group.add(ice);
     }
   });
-  /* river ribbons following the carved valleys */
-  var riverMat = new THREE.MeshStandardMaterial({ map: waterTexture._river || wtex,
-    normalMap: waterTexture._riverN || null, normalScale: new THREE.Vector2(0.7, 0.7),
-    color: 0xa9d2ea, transparent: true, opacity: 0.96, roughness: 0.25, metalness: 0.03, side: THREE.DoubleSide });
-  WT.RIVERS.forEach(function(line){
-    var pos2 = [], idxs = [], uvs = [], vi = 0, distAcc = 0;
-    for (var sgi = 0; sgi < line.length - 1; sgi++){
-      var ax = line[sgi][0], az = line[sgi][1], bx = line[sgi + 1][0], bz = line[sgi + 1][1];
-      var segLen = Math.hypot(bx - ax, bz - az);
-      var steps = Math.max(2, Math.round(segLen / 48));
-      var dirx = (bx - ax) / segLen, dirz = (bz - az) / segLen;
-      for (var stp = (sgi ? 1 : 0); stp <= steps; stp++){
-        var t = stp / steps;
-        var px = lerp(ax, bx, t), pz = lerp(az, bz, t);
-        distAcc += segLen / steps;
-        var h = heightAt(grid, px, pz);
-        if (h < 0.25) continue;
-        var wHalf = 27.6;
-        var y = h + 0.28;
-        pos2.push(px - dirz * wHalf, y, pz + dirx * wHalf, px + dirz * wHalf, y, pz - dirx * wHalf);
-        uvs.push(distAcc / 108, 0, distAcc / 108, 1);
-        if (vi >= 2){ var a2 = vi - 2; idxs.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
-        vi += 2;
-      }
-    }
-    if (idxs.length){
-      var rg = new THREE.BufferGeometry();
-      rg.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3));
-      rg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      rg.setIndex(idxs);
-      rg.computeVertexNormals();
-      var rm = new THREE.Mesh(rg, riverMat);
-      rm.name = 'river';
-      group.add(rm);
-    }
-  });
+  buildBorderWall(v, grid, group);
   v.scene.add(group);
   v.terrainGroup = group;
   buildVegetation(v, sites);
@@ -789,13 +752,78 @@ function makeInstanced(baseGeo, mat, items, colorFn){
   });
   return group;
 }
+
+/* Border wall (user request): one great historical castle wall ringing the
+   WHOLE map edge — battered plinth, grey curtain, wall-walk, merlons, mural
+   towers and big round corner bastions, in light greys shading to dark.
+   Follows the ground (and stands on foundations in the sea where the coast
+   curves inside the square), merged into a single batch. */
+function buildBorderWall(v, grid, group){
+  var B = HALF - 90, H = 235, TH = 64;
+  var b = new GeoBatch();
+  var C_PLINTH = '#7e858d', C_CURTAIN_A = '#b7bdc3', C_CURTAIN_B = '#a9b0b7',
+      C_WALK = '#c9cfd5', C_MERLON = '#d2d8dd', C_CAP = '#69727c';
+  function runSide(x0, z0, x1, z1, rot){
+    var len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 480)), seg = len / n;
+    var dx = (x1 - x0) / len, dz = (z1 - z0) / len;
+    for (var i = 0; i < n; i++){
+      var t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2;
+      var cx = lerp(x0, x1, tm), cz = lerp(z0, z1, tm);
+      var g0 = heightAt(grid, lerp(x0, x1, t0), lerp(z0, z1, t0));
+      var g1 = heightAt(grid, lerp(x0, x1, t1), lerp(z0, z1, t1));
+      var gm = heightAt(grid, cx, cz);
+      var base = Math.min(g0, g1, gm) - 60;
+      var top = Math.max(g0, g1, gm, 0) + H;
+      var hh = top - base;
+      b.box(cx, base + hh * 0.16, cz, seg * 1.03, hh * 0.34, TH * 1.55, rot, C_PLINTH); /* battered plinth */
+      b.box(cx, base + hh * 0.58, cz, seg * 1.03, hh * 0.86, TH, rot, i % 2 ? C_CURTAIN_B : C_CURTAIN_A); /* curtain */
+      b.box(cx, top + 7, cz, seg * 1.03, 14, TH * 1.32, rot, C_WALK); /* wall-walk */
+      var mn = Math.max(2, Math.floor(seg / 120));
+      for (var m2 = 0; m2 < mn; m2++){
+        var off = -seg / 2 + (m2 + 0.5) * (seg / mn);
+        b.box(cx + dx * off, top + 27, cz + dz * off, seg / mn * 0.46, 27, TH * 0.85, rot, C_MERLON); /* merlons */
+      }
+    }
+  }
+  function tower(x, z, big){
+    var gy0 = heightAt(grid, x, z);
+    var top = Math.max(gy0, 0) + H * (big ? 1.55 : 1.34), base = Math.min(gy0, 0) - 60, hh = top - base;
+    if (big){
+      b.cyl(x, (top + base) / 2, z, 150, hh, '#a3aab1', true);
+      b.cyl(x, base + hh * 0.16, z, 185, hh * 0.34, C_PLINTH, true);
+      b.cyl(x, top + 10, z, 170, 20, '#8b9299', true);
+      b.cone(x, top + 98, z, 178, 155, C_CAP, 0.4);
+      b.ball(x, top + 182, z, 15, 1, '#98a1a9');
+    } else {
+      b.box(x, (top + base) / 2, z, 150, hh, 150, 0, C_CURTAIN_A);
+      b.box(x, base + hh * 0.16, z, 186, hh * 0.34, 186, 0, C_PLINTH);
+      b.box(x, top + 9, z, 178, 18, 178, 0, C_WALK);
+      [[-62, -80], [0, -80], [62, -80], [-62, 80], [0, 80], [62, 80], [-80, -62], [-80, 0], [-80, 62], [80, -62], [80, 0], [80, 62]].forEach(function(mp){
+        b.box(x + mp[0], top + 30, z + mp[1], 36, 26, 18, 0, C_MERLON);
+      });
+      b.box(x, top + 22, z + 76, 20, 44, 4, 0, '#3c4249'); /* arrow slit, outer faces */
+      b.box(x, top + 22, z - 76, 20, 44, 4, 0, '#3c4249');
+    }
+  }
+  runSide(-B, -B, B, -B, 0);
+  runSide(B, -B, B, B, Math.PI / 2);
+  runSide(B, B, -B, B, 0);
+  runSide(-B, B, -B, -B, Math.PI / 2);
+  for (var s2 = -B + 900; s2 < B - 400; s2 += 1800){
+    tower(s2, -B, false); tower(B, s2, false); tower(-s2, B, false); tower(-B, -s2, false);
+  }
+  tower(-B, -B, true); tower(B, -B, true); tower(B, B, true); tower(-B, B, true);
+  var mesh = b.build(MAT.vc);
+  mesh.name = 'borderWall';
+  group.add(mesh);
+}
 function buildVegetation(v, sites){
   if (v.vegGroup){ v.scene.remove(v.vegGroup); disposeGroup(v.vegGroup); v.vegGroup = null; }
   var grid = v.grid; if (!grid) return;
   var group = new THREE.Group();
   var q = QUALITY[qualityLevel()];
   var rng = mulberry(777001);
-  var pine = [], broad = [], palm = [], rocks = [], bushes = [];
+  var pine = [], broad = [], palm = [], frost = [], rocks = [], bushes = [];
   var nearSite = function(x, z){
     for (var i = 0; i < sites.length; i++){
       var dx = x - sites[i].gx, dz = z - sites[i].gz;
@@ -803,51 +831,94 @@ function buildVegetation(v, sites){
     }
     return false;
   };
-  var attempts = Math.round(q.trees * 9); /* grove-only acceptance needs more draws */
-  for (var a = 0; a < attempts; a++){
-    if (pine.length + broad.length + palm.length >= q.trees) break;
-    var gx = (rng() * 2 - 1) * (HALF - 6), gz = (rng() * 2 - 1) * (HALF - 6);
-    var env = envAt(grid, gx, gz);
-    if (env.y < 1.3) continue;
-    var biome = WT.classifyBiome(env);
-    if (biome === 'ocean' || biome === 'frozenLake' || biome === 'frozenSea' || biome === 'beach') continue;
-    if (nearSite(gx, gz)) continue;
-    var slope = slopeAt(grid, gx, gz);
-    if (slope > 0.62) continue;
-    var cluster = 0.30 + 0.70 * smoothstep(0.32, 0.68, env.detail);
-    var groveD = smoothstep(0.40, 0.55, env.grove || 0); /* woods stand only inside grove regions */
-    var clump = 0.5 + 0.5 * env.detail; /* canopy clumping within the grove */
-    var roll = rng(), item = null;
-    var s = 15.6 + rng() * 16.8; /* BIG trees (user): canopies rival the houses */
-    if (biome === 'forest'){
-      if (roll > groveD * clump * 0.98) continue; /* forest: groves only — clearings stay bare */
-      item = rng() < 0.55 ? pine : broad;
-    } else if (biome === 'grassland' || biome === 'savanna'){
-      if (roll > groveD * clump * 0.5 + 0.035) continue; /* grassland: grove clusters + rare lone trees */
-      item = biome === 'savanna' && rng() < 0.25 ? palm : (rng() < 0.3 ? pine : broad);
-    } else if (biome === 'snow'){
-      if (roll > cluster * 0.24 || env.y > 520) continue;
-      item = pine; item._snow = true;
-    } else if (biome === 'tundra'){
-      if (roll > 0.08) continue;
-      item = pine; item._snow = rng() < 0.5;
-    } else if (biome === 'mountain'){
-      if (roll > cluster * 0.30 || env.y > 520) continue;
-      item = pine;
-    } else if (biome === 'desert' || biome === 'rockyDesert'){
-      var wet = envAt(grid, gx, gz).lakeInf > 0.25 || WT.field.sample(gx, gz).riverWet > 0.45;
-      if (!wet && roll > 0.045) continue;
-      item = wet && rng() < 0.75 ? palm : bushes;
-      if (item === bushes){ item.push({ x: gx, y: env.y - 0.08, z: gz, rot: rng() * 6.28, sx: s * 0.7, sy: s * 0.55, sz: s * 0.7, dry: true }); continue; }
-    } else continue;
-    var it2 = { x: gx, y: env.y - 0.12, z: gz, rot: rng() * 6.28, tilt: (rng() - 0.5) * 0.05,
-      sx: s, sy: s * (0.85 + rng() * 0.4), sz: s };
-    if (item === pine && rng() < 0.4){ /* second canopy tier reads via same mesh scale only */ }
-    item.push(it2);
-    if (it2._snow === undefined && item === pine && biome === 'snow') it2._snow = true;
+  /* organised spacing (user: medium trees, NOT crowded): a small spatial
+     hash keeps every accepted tree at least minD from all previous ones. */
+  var cellD = 90, occ = {};
+  var treeCount = function(){ return pine.length + broad.length + palm.length + frost.length; };
+  function spaced(x, z, minD){
+    var cx = Math.floor(x / cellD), cz = Math.floor(z / cellD);
+    for (var ix = cx - 1; ix <= cx + 1; ix++) for (var iz = cz - 1; iz <= cz + 1; iz++){
+      var list = occ[ix + ',' + iz]; if (!list) continue;
+      for (var i = 0; i < list.length; i++){
+        var dx = list[i][0] - x, dz = list[i][1] - z;
+        if (dx * dx + dz * dz < minD * minD) return false;
+      }
+    }
+    return true;
   }
-  /* snow pines: flag items created in the snow branch */
-  pine.forEach(function(it){ if (it._snow === undefined) it._snow = false; });
+  function pushTree(list, x, y, z, s, minD){
+    if (!spaced(x, z, minD)) return false;
+    var k = Math.floor(x / cellD) + ',' + Math.floor(z / cellD);
+    (occ[k] = occ[k] || []).push([x, z]);
+    list.push({ x: x, y: y - 0.12, z: z, rot: rng() * 6.28, tilt: (rng() - 0.5) * 0.05,
+      sx: s, sy: s * (0.85 + rng() * 0.4), sz: s });
+    return true;
+  }
+  var skipBiome = function(bm){ return bm === 'ocean' || bm === 'frozenLake' || bm === 'frozenSea' || bm === 'beach'; };
+  /* 1) Mountain-ring forests (user layout): conifers circling every massif
+     in a ring just outside its core — the woods hug the mountains. */
+  WT.CLUSTERS.forEach(function(cl){
+    var tries = Math.round(1200 * (cl.core / 1800)) + 250;
+    for (var t2 = 0; t2 < tries && treeCount() < q.trees; t2++){
+      var ang = rng() * Math.PI * 2;
+      var rad = cl.core * (1.08 + rng() * 0.85);
+      var gx = cl.x + Math.cos(ang) * rad, gz = cl.z + Math.sin(ang) * rad;
+      if (Math.abs(gx) > HALF - 30 || Math.abs(gz) > HALF - 30) continue;
+      var env = envAt(grid, gx, gz);
+      if (env.y < 1.3 || env.y > 520) continue;
+      if (env.lakeInf > 0.12 && rng() < 0.94) continue; /* lakes stay almost bare */
+      var biome = WT.classifyBiome(env);
+      if (skipBiome(biome)) continue;
+      if (nearSite(gx, gz)) continue;
+      if (slopeAt(grid, gx, gz) > 0.62) continue;
+      var s = 13 + rng() * 10;
+      if (biome === 'snow') pushTree(frost, gx, env.y, gz, s * 0.9, 75);
+      else if (biome === 'desert' || biome === 'rockyDesert'){ if (rng() < 0.5) pushTree(palm, gx, env.y, gz, s * 0.85, 95); }
+      else if (rng() < 0.72) pushTree(pine, gx, env.y, gz, s, 70);
+      else pushTree(broad, gx, env.y, gz, s, 70);
+    }
+  });
+  /* 2) Open-country trees: medium, spaced, inside grove regions with clear
+     meadows between. Lakes get only a very light fringe (94% rejection).
+     Frozen country grows white frost-pines; the desert grows palms only. */
+  var attempts = Math.round(q.trees * 16);
+  for (var a = 0; a < attempts; a++){
+    if (treeCount() >= q.trees) break;
+    var gx2 = (rng() * 2 - 1) * (HALF - 6), gz2 = (rng() * 2 - 1) * (HALF - 6);
+    var env2 = envAt(grid, gx2, gz2);
+    if (env2.y < 1.3) continue;
+    var biome2 = WT.classifyBiome(env2);
+    if (skipBiome(biome2)) continue;
+    if (nearSite(gx2, gz2)) continue;
+    if (slopeAt(grid, gx2, gz2) > 0.62) continue;
+    if (env2.lakeInf > 0.12 && rng() < 0.94) continue; /* around lakes: very light */
+    var roll = rng();
+    var s2 = 11 + rng() * 9; /* medium trees */
+    var groveD = smoothstep(0.40, 0.55, env2.grove || 0);
+    var clump = 0.5 + 0.5 * env2.detail;
+    if (biome2 === 'forest'){
+      if (roll > groveD * clump * 0.85) continue;
+      if (rng() < 0.5) pushTree(pine, gx2, env2.y, gz2, s2, 85);
+      else pushTree(broad, gx2, env2.y, gz2, s2, 85);
+    } else if (biome2 === 'grassland' || biome2 === 'savanna'){
+      if (roll > groveD * clump * 0.45 + 0.03) continue;
+      if (biome2 === 'savanna' && rng() < 0.3) pushTree(palm, gx2, env2.y, gz2, s2 * 0.9, 95);
+      else if (rng() < 0.3) pushTree(pine, gx2, env2.y, gz2, s2, 85);
+      else pushTree(broad, gx2, env2.y, gz2, s2, 85);
+    } else if (biome2 === 'snow' || biome2 === 'tundra'){
+      if (env2.y > 520) continue;
+      if (roll > (biome2 === 'snow' ? 0.20 : 0.07)) continue;
+      pushTree(frost, gx2, env2.y, gz2, s2 * 0.95, 80); /* white frozen-pole trees */
+    } else if (biome2 === 'mountain'){
+      continue; /* mountain woods are the rings above — never scattered */
+    } else if (biome2 === 'desert' || biome2 === 'rockyDesert'){
+      /* desert trees are palms only: an oasis fringe near lake water and
+         rare lone palms elsewhere. */
+      var wet = env2.lakeInf > 0.18;
+      if (!wet && roll > 0.035) continue;
+      pushTree(palm, gx2, env2.y, gz2, s2 * 0.95, 100);
+    }
+  }
   var rockAttempts = q.rocks * 4;
   for (var ra = 0; ra < rockAttempts && rocks.length < q.rocks; ra++){
     var rx = (rng() * 2 - 1) * (HALF - 8), rz = (rng() * 2 - 1) * (HALF - 8);
@@ -869,6 +940,7 @@ function buildVegetation(v, sites){
     if (benv.y < 1.2) continue;
     var bbiome = WT.classifyBiome(benv);
     if (bbiome === 'snow' || bbiome === 'ocean' || bbiome === 'frozenLake' || bbiome === 'mountain') continue;
+    if ((bbiome === 'desert' || bbiome === 'rockyDesert') && benv.lakeInf <= 0.18) continue; /* desert shrubs only at oases */
     if (nearSite(bx, bz)) continue;
     if (rng() > 0.12 + (benv.grove || 0) * 0.5) continue; /* shrubs favour the groves; meadows stay clear */
     var bs = 5.4 + rng() * 9.6;
@@ -887,28 +959,42 @@ function buildVegetation(v, sites){
     });
   }
   addPairs(pine, GEO.trunk, [GEO.pineTop, GEO.pineTop2, GEO.pineTop3], function(it, col){
-    if (it._snow) col.setHSL(0.35, 0.20, 0.40); /* snow-dusted sage, not a white ball */
-    else col.setHSL(0.33 + (it.rot % 1) * 0.03, 0.40, 0.19 + (it.sy % 0.5) * 0.11);
+    col.setHSL(0.33 + (it.rot % 1) * 0.03, 0.40, 0.19 + (it.sy % 0.5) * 0.11);
   });
   addPairs(broad, GEO.trunk, [GEO.broadTop], function(it, col){
-    col.setHSL(0.255 + (it.rot % 1) * 0.045, 0.44, 0.23 + (it.sx % 0.6) * 0.12);
+    var r0 = it.rot % 1;
+    if (r0 > 0.86) col.setHSL(0.03 + r0 * 0.05, 0.62, 0.44); /* autumn flame */
+    else if (r0 > 0.78) col.setHSL(0.11, 0.55, 0.48); /* golden */
+    else col.setHSL(0.255 + r0 * 0.045, 0.44, 0.23 + (it.sx % 0.6) * 0.12);
   });
   addPairs(palm, GEO.trunk, [GEO.palmTop], function(it, col){
     col.setHSL(0.29, 0.48, 0.30 + (it.sy % 0.5) * 0.1);
   }, 1.35);
+  /* frozen-pole trees: a different, crystalline WHITE conifer (user) — a
+     sharp 4-sided ice spire on a short pale trunk, never the green plains'
+     broadleaf/pine shapes. */
+  if (frost.length){
+    var frostTrunks = makeInstanced(GEO.trunk, MAT.trunk, frost.map(function(it){
+      return { x: it.x, y: it.y, z: it.z, rot: it.rot, sx: it.sx * 0.55, sy: it.sy * 0.38, sz: it.sz * 0.55 };
+    }), null);
+    if (frostTrunks) group.add(frostTrunks);
+    var frostTops = makeInstanced(GEO.cone4, MAT.canopy, frost.map(function(it){
+      return { x: it.x, y: it.y + it.sy * 0.72, z: it.z, rot: it.rot, sx: it.sx * 1.15, sy: it.sy * 1.55, sz: it.sz * 1.15 };
+    }), function(it, col){ col.setHSL(0.56, 0.14, 0.84 + (it.rot % 1) * 0.09); });
+    if (frostTops) group.add(frostTops);
+  }
   var rockMesh = makeInstanced(GEO.dode, MAT.rock, rocks, function(it, col){
     col.setHSL(0.09, 0.10 + (it.sx % 0.3), 0.42 + (it.rot % 1) * 0.18);
   });
   if (rockMesh) group.add(rockMesh);
   var bushMesh = makeInstanced(GEO.bush, MAT.canopy, bushes, function(it, col){
-    if (it.dry) col.set('#9a9455');
-    else col.setHSL(0.27, 0.42, 0.32);
+    col.setHSL(0.27, 0.42, 0.32);
   });
   if (bushMesh) group.add(bushMesh);
   v.scene.add(group);
   v.vegGroup = group;
-  v._stats = { trees: pine.length + broad.length + palm.length, rocks: rocks.length, bushes: bushes.length,
-    chunks: CHUNKS * CHUNKS, cities: 0 };
+  v._stats = { trees: treeCount(), palms: palm.length, frost: frost.length,
+    rocks: rocks.length, bushes: bushes.length, chunks: CHUNKS * CHUNKS, cities: 0 };
 }
 
 /* ---------------- capitals (Stage 3) ---------------- */
@@ -1035,6 +1121,21 @@ function buildCapitalNear(c, site, tier, style, rng){
   b.cyl(fountX, 0.62, fountZ, 0.12, 0.4, pal.wall, true);
   b.ball(fountX, 0.90, fountZ, 0.17, 1, GOLD);
   lantern(fountX, 0.90, fountZ, 0.12);
+  /* courtyard flower beds (reference richness): hedge-bordered beds with
+     bright flower dots in the four plaza quadrants */
+  var flowerCols = ['#e75480', '#f2c14e', '#c86dd7', '#ef6f53', '#f5f0e6', '#e88ca0'];
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(qd){
+    var qx = qd[0] * R * 0.44, qz = qd[1] * R * 0.44, qw = R * 0.18, qdpt = R * 0.13;
+    b.box(qx, 0.27, qz, qw, 0.10, qdpt, 0, '#3d6b34');
+    b.box(qx, 0.30, qz - qdpt / 2, qw, 0.16, 0.10, 0, '#2c5a2b');
+    b.box(qx, 0.30, qz + qdpt / 2, qw, 0.16, 0.10, 0, '#2c5a2b');
+    b.box(qx - qw / 2, 0.30, qz, 0.10, 0.16, qdpt, 0, '#2c5a2b');
+    b.box(qx + qw / 2, 0.30, qz, 0.10, 0.16, qdpt, 0, '#2c5a2b');
+    for (var fl = 0; fl < 12; fl++)
+      b.box(qx + (rng() - 0.5) * (qw - 0.3), 0.36, qz + (rng() - 0.5) * (qdpt - 0.3), 0.17, 0.10, 0.17,
+        rng() * 3, flowerCols[Math.floor(rng() * flowerCols.length)]);
+  });
+  b.cyl(fountX, 0.23, fountZ, 1.55, 0.05, '#e8dcc0', true); /* fountain surround disc */
   /* SQUARE curtain wall on all four sides: battered stone base + upper
      curtain + wall-walk + merlons (atlas stone blocks, the internal city's
      merged texBox technique). A real gap is left only at the south gate. */
@@ -1120,6 +1221,13 @@ function buildCapitalNear(c, site, tier, style, rng){
   }
   b.box(0, terraceTop + 0.62, bd / 2 + 0.05, 0.95, 1.24, 0.10, 0, '#2b241c');
   b.box(0, terraceTop + 1.32, bd / 2 + 0.06, 1.3, 0.16, 0.10, 0, GOLD);
+  /* warm lit windows across the hall front (reference glow) */
+  for (var wn2 = 0; wn2 < 9; wn2++){
+    var wx2 = -bw * 0.40 + wn2 * bw * 0.10;
+    if (Math.abs(wx2) < bw * 0.13) continue; /* door gap */
+    b.box(wx2, terraceTop + bh * 0.68, bd / 2 + 0.04, 0.20, 0.34, 0.06, 0, rng() < 0.72 ? '#ffb85c' : '#54493a');
+    b.box(wx2, terraceTop + bh * 0.32, bd / 2 + 0.04, 0.20, 0.34, 0.06, 0, rng() < 0.55 ? '#ffcf8a' : '#54493a');
+  }
   for (var pstep = 0; pstep < 3; pstep++)
     b.box(0, 0.95 - pstep * 0.27, bd * 0.60 + 0.35 + pstep * 0.40, 2.4, 0.18, 0.42, 0, pal.plaza);
   /* side wings standing on the plaza against the terrace */
@@ -1152,6 +1260,42 @@ function buildCapitalNear(c, site, tier, style, rng){
     b.cyl(0, topY + Math.min(bw, bd) * 0.36 + 0.45, 0, 0.09, 0.9, GOLD, true);
     b.ball(0, topY + Math.min(bw, bd) * 0.36 + 0.95, 0, 0.20, 1, GOLD);
     lantern(0, topY + Math.min(bw, bd) * 0.36 + 0.95, 0, 0.16);
+  }
+  /* rear keep: a taller tower block behind the hall with a slate spire */
+  if (tier >= 1){
+    var keepH = bh * 1.1 + tier * 0.3;
+    tb.texBox(0, terraceTop + keepH / 2, -bd * 0.58, bw * 0.52, keepH, bd * 0.36, 0, facade, ROOF_CELL.slate, tint, K);
+    b.box(0, terraceTop + keepH + 0.06, -bd * 0.58, bw * 0.58, 0.13, bd * 0.42, 0, GOLD);
+    b.cone(0, terraceTop + keepH + 0.55, -bd * 0.58, bw * 0.30, keepH * 0.42, '#3d4b63', rng() * 3);
+    b.ball(0, terraceTop + keepH + 0.55 + keepH * 0.24, -bd * 0.58, 0.10, 1, GOLD);
+    topY = Math.max(topY, terraceTop + keepH * 1.30);
+  }
+  /* sculptural twisted silver spires flanking the palace (reference image):
+     stacked slabs twisting as they rise, capped in slate with a gold ball */
+  function twistedTower(tx2, tz2, th2){
+    var steps2 = 7;
+    for (var ts2 = 0; ts2 < steps2; ts2++){
+      var ty2 = 0.30 + th2 * (ts2 + 0.5) / steps2;
+      var tw2 = 0.88 - ts2 * 0.07;
+      b.add(GEO.box, tx2, ty2, tz2, tw2, th2 / steps2 * 1.04, tw2, ts2 % 2 ? '#c3ccd4' : '#aeb9c2', [0, ts2 * 0.42, 0]);
+    }
+    b.cone(tx2, 0.30 + th2 + th2 * 0.16, tz2, 0.40, th2 * 0.32, '#8fa3b8', 0.4);
+    b.ball(tx2, 0.30 + th2 + th2 * 0.16 + th2 * 0.17, tz2, 0.10, 1, GOLD);
+    lantern(tx2, 0.30 + th2 * 0.9, tz2, 0.13);
+  }
+  var twH = topY * 1.02;
+  twistedTower(-bw * 1.45, -bd * 0.70, twH);
+  twistedTower(bw * 1.45, -bd * 0.70, twH);
+  topY = Math.max(topY, 0.30 + twH * 1.30);
+  /* crown of slender slate spires over the hall roof (reference skyline) */
+  var spireN = 5 + tier;
+  for (var sp2 = 0; sp2 < spireN; sp2++){
+    var sa2 = sp2 / spireN * Math.PI * 2 + rng() * 0.4;
+    var sr2 = bw * (0.30 + rng() * 0.20);
+    var sxp = Math.cos(sa2) * sr2, szp = Math.sin(sa2) * sr2 * 0.82;
+    var sh2 = (terraceTop + bh) * (0.5 + rng() * 0.45);
+    b.cyl(sxp, terraceTop + bh + sh2 / 2 - 0.15, szp, 0.15 + rng() * 0.07, sh2, pal.wall, true);
+    b.cone(sxp, terraceTop + bh + sh2 + sh2 * 0.26, szp, 0.32 + rng() * 0.10, sh2 * 0.52, sp2 % 2 ? '#3d4b63' : '#2f3b52', rng() * 3);
   }
   /* four palace minaret-beacons framing the precinct (taller at the front) */
   var capColor = style === 'snow' ? pal.roof2 : pal.roof;
@@ -1220,7 +1364,8 @@ function buildCapitalNear(c, site, tier, style, rng){
       var tsc = 0.85 + rng() * 0.5;
       var trunkH = 1.45 * tsc;
       b.cyl(tx3, 0.15 + trunkH / 2, tz3, 0.05 + tsc * 0.06, trunkH, '#6b4a2f', true);
-      b.add(GEO.broadTop, tx3, 0.30, tz3, tsc, tsc, tsc, style === 'snow' ? '#5d7d6e' : '#3e7a33');
+      b.add(GEO.broadTop, tx3, 0.30, tz3, tsc, tsc, tsc,
+        style === 'snow' ? '#5d7d6e' : (rng() < 0.3 ? ['#c96a2e', '#b84a32', '#d9a441'][Math.floor(rng() * 3)] : '#3e7a33'));
     }
   }
   /* visible damage: scorch patches + darkened palace patch */
@@ -1296,6 +1441,23 @@ function buildCapitalFar(c, site, tier, style, rng){
     b.cyl(mx2, mh * 0.8 + 0.2, mz2, 0.30, 0.14, pal.wall2, true);
     b.cone(mx2, mh + 0.55, mz2, 0.32, 0.7, capColor, idx2);
     b.ball(mx2, mh + 0.95, mz2, 0.10, 1, GOLD);
+  });
+  /* reference skyline at far LOD: twisted silver towers + slate spire crown */
+  [-1, 1].forEach(function(sg2){
+    var tx4 = sg2 * bw * 1.30, tz4 = -bw * 0.57; /* far builder has bw/bh only (no bd) */
+    for (var ts3 = 0; ts3 < 5; ts3++)
+      b.add(GEO.box, tx4, 0.35 + topY * 0.16 * (ts3 + 0.5), tz4, 0.8 - ts3 * 0.09, topY * 0.17,
+        0.8 - ts3 * 0.09, ts3 % 2 ? '#c3ccd4' : '#aeb9c2', [0, ts3 * 0.42, 0]);
+    b.cone(tx4, 0.35 + topY * 0.96, tz4, 0.36, topY * 0.3, '#8fa3b8', 0.4);
+  });
+  for (var fs2 = 0; fs2 < 4 + tier; fs2++){
+    var fa2 = fs2 / (4 + tier) * Math.PI * 2 + 0.4;
+    var fx2 = Math.cos(fa2) * bw * 0.34, fz2 = Math.sin(fa2) * bw * 0.28;
+    b.cyl(fx2, topY + topY * 0.22, fz2, 0.15, topY * 0.45, pal.wall, true);
+    b.cone(fx2, topY + topY * 0.58, fz2, 0.30, topY * 0.3, '#3d4b63', fa2);
+  }
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(qd2){ /* courtyard gardens */
+    b.box(qd2[0] * R * 0.44, 0.26, qd2[1] * R * 0.44, R * 0.18, 0.10, R * 0.13, 0, '#3d6b34');
   });
   /* district blocks filling the wall */
   var blocks = 10 + tier * 4;
@@ -2563,13 +2725,10 @@ function startLoop(v){
         v._pressRing.mesh.material.opacity = 0.95 * (1 - pk2 * 0.55);
       }
       var t = now / 1000;
-      /* the sea lives: colour map drifts one way, swell normals another,
-         rivers scroll downstream along their ribbon UVs */
+      /* the sea lives: colour map drifts one way, swell normals another */
       if (waterTexture._t){
         waterTexture._t.offset.set((t * 0.0055) % 1, (t * 0.0038) % 1);
         if (waterTexture._t._n) waterTexture._t._n.offset.set((-t * 0.0095) % 1, (t * 0.0062) % 1);
-        if (waterTexture._river) waterTexture._river.offset.set((-t * 0.10) % 1, 0);
-        if (waterTexture._riverN) waterTexture._riverN.offset.set((-t * 0.17) % 1, (-t * 0.018) % 1);
       }
       /* sky dome follows the camera; the shadow frustum follows the pan target */
       if (v.sky) v.sky.position.copy(v.camera.position);
@@ -2725,8 +2884,9 @@ window.ExternalWorld = {
   invalidate: function(){ if (view){ view.sig = ''; view._terrainKey = ''; } },
   getWorldStats: function(){
     if (!view) return null;
-    return { version: 'external-world-6', quality: qualityLevel(), fps: view._fps || 0,
-      trees: view._stats.trees, rocks: view._stats.rocks, bushes: view._stats.bushes,
+    return { version: 'external-world-7', quality: qualityLevel(), fps: view._fps || 0,
+      trees: view._stats.trees, palms: view._stats.palms || 0, frost: view._stats.frost || 0,
+      rocks: view._stats.rocks, bushes: view._stats.bushes,
       chunks: view._stats.chunks, cities: view._stats.cities,
       effects: view.effects.length, terrainKey: view._terrainKey.slice(0, 40) };
   },

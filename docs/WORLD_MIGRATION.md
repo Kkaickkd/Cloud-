@@ -82,6 +82,21 @@ palace levels, attacks and bases are the same data, re-projected.
   zoom and on fly-to (including instant flights and pinch-end), so gliding
   across mountains never lifts the camera by itself; the terrain anti-burial
   lift was removed entirely.
+- No rivers, organised woods, border wall, richer capitals (v3.6.95): river
+  polylines, valley carving and ribbons are gone entirely — inland water is
+  lakes only, the sea stays outside the continent. The pulsing tap highlight
+  no longer shows on screen taps (city/base selection and relocate-pick are
+  gated to programmatic focus only); it appears solely with the long-press
+  ground options. Trees are fewer (34k→13k high) and organised by zone:
+  conifer RINGS circling every massif, a very light fringe around lakes,
+  medium spaced trees (minimum-distance hash) in groves elsewhere, white
+  crystalline frost-pines in the frozen north, and palms only in the desert.
+  A great grey castle wall now rings the whole map edge (battered plinth,
+  curtain, wall-walk, merlons, mural towers, round corner bastions). Capitals
+  rebuilt richer after the reference image: twisted silver spires, a rear
+  keep, a slate spire crown, warm lit windows, flower-bed courtyards,
+  autumn-tinted park trees and a 2× facade atlas — in both LODs; the square
+  walls and all prior contracts are unchanged.
 - Vegetation/rocks: `InstancedMesh` sets bucketed into 8×8 world cells
   (pine/broadleaf/palm trunks + canopies, rocks, bushes) placed by
   biome/slope/cluster fields, excluded from capital footprints; per-cell

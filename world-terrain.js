@@ -79,14 +79,7 @@ var CLUSTERS = [
   { x: -11400, z: 2160,   core: 1680, outer: 3540, amp: 0.95, seed: 97 },  /* west coastal range */
   { x: -840,  z: -480,  core: 1140, outer: 2460,  amp: 0.72, seed: 103 }, /* central highland */
 ];
-var RIVERS = [
-  [[-7200,-1200],[-3120,864],[384,1632],[3456,2784],[6960,4512],[11136,5856],[14400,6816]],
-  [[-9600,-6000],[-6000,-7296],[-2496,-6816],[-1056,-10176],[-1632,-14400]],
-  [[8736,-5856],[7776,-1536],[9216,2784],[10176,7296],[11136,14400]],
-  [[-10272,5664],[-8256,7584],[-6816,9504],[-5856,12384],[-5376,14400]],
-  [[-576,-11616],[96,-7296],[768,-2976],[288,1824],[-768,6624],[-288,11424],[480,14400]],
-  [[5160,4680],[4620,6540],[3900,7980],[3600,8400],[4260,10380],[3960,12720],[4200,14400]],
-];
+var RIVERS = []; /* no rivers (user-confirmed): inland water is lakes only; the sea is outside the continent */
 var LAKES = [
   { x: 4608,  z: 2688,   r: 1872, d: 0.95 },  /* central green lake */
   { x: -2016,  z: -7296, r: 1440, d: 0.82 },  /* northern (freezes) lake */
@@ -96,15 +89,6 @@ var LAKES = [
 ]; /* deepened for the raised interior floor so basins still hold water */
 function createField(seed){
   seed = (seed == null ? DEFAULT_SEED : seed) | 0;
-  /* river bounding boxes (+wet band) keep sampling cheap on the huge world */
-  var riverBoxes = RIVERS.map(function(line){
-    var mnx = 1e9, mnz = 1e9, mxx = -1e9, mxz = -1e9;
-    line.forEach(function(p){
-      if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0];
-      if (p[1] < mnz) mnz = p[1]; if (p[1] > mxz) mxz = p[1];
-    });
-    return { line: line, mnx: mnx - 2400, mnz: mnz - 2400, mxx: mxx + 2400, mxz: mxz + 2400 };
-  });
   function warp(x, z){
     var qx = fbm(x * 0.0005 + 40, z * 0.0005 + 40, 3, seed + 5);
     var qy = fbm(x * 0.0005 + 90, z * 0.0005 + 90, 3, seed + 9);
@@ -143,7 +127,7 @@ function createField(seed){
       if (mv > mountain) mountain = mv;
     }
     mountain = clamp01(mountain);
-    var e = -0.40 + landMask * (1.10 + (base - 0.48) * 0.52 + hills + (detail - 0.5) * 0.10 + mountain * 8.0); /* raised floor: interior never dips to sea — water inside is lakes/rivers only; mountain term x5 for ~1000-unit peaks */
+    var e = -0.40 + landMask * (1.10 + (base - 0.48) * 0.52 + hills + (detail - 0.5) * 0.10 + mountain * 8.0); /* raised floor: interior never dips to sea — water inside is lakes only; mountain term x5 for ~1000-unit peaks */
     e -= (1 - landMask) * 0.22;
     /* Inland lake basins */
     var lakeInf = 0, lakeDistN = Infinity;
@@ -155,22 +139,13 @@ function createField(seed){
       lakeInf = Math.max(lakeInf, inf);
       e -= L.d * inf * landMask;
     }
-    /* River valleys carved toward lakes/sea */
-    var riverDist = Infinity;
-    for (var ri = 0; ri < riverBoxes.length; ri++){
-      var rb = riverBoxes[ri];
-      if (gx < rb.mnx || gx > rb.mxx || gz < rb.mnz || gz > rb.mxz) continue;
-      var rd2 = distToPolyline(gx, gz, rb.line);
-      if (rd2 < riverDist) riverDist = rd2;
-    }
-    var riverWet = Math.exp(-Math.pow(riverDist / 660, 2));
-    e -= 0.13 * Math.exp(-Math.pow(riverDist / 456, 2)) * landMask;
+    var riverDist = Infinity, riverWet = 0; /* no rivers: fields kept for API compatibility, always dry */
     /* Moisture: wet east & centre, dry south-west desert belt, wetter near
        water, drier on high ridges. */
     var moistF = fbm(wx * 0.0028333, wz * 0.0028333 + 60, 4, seed + 31);
     var dryWest = smoothstep(0.30, -0.85, nx) * smoothstep(-0.80, 0.45, nz);
     var moisture = clamp01(0.16 + moistF * 0.88 - dryWest * 0.55
-      + smoothstep(-0.2, 0.85, nx) * 0.16 + riverWet * 0.28 + lakeInf * 0.22
+      + smoothstep(-0.2, 0.85, nx) * 0.16 + lakeInf * 0.22
       - mountain * 0.10 + (1 - landMask) * 0.15);
     /* Temperature: warm at the equator band, cold toward the north pole
        (the south stays temperate longer) and with altitude; gentle
